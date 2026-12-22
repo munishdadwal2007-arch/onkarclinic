@@ -498,7 +498,7 @@ function viewSettings(){
    <label>Secret key</label><input id="sKey" value="${esc(meta.key||'')}" autocomplete="off">
    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" data-act="saveSync">Save & sync now</button></div>
    <details><summary>Advanced sync tools</summary><div class="hint">Waiting to upload: ${pend} records</div>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn alt sm" data-act="uploadAll">Upload everything again</button><button class="btn alt sm" data-act="downloadAll">Download everything again</button></div></details></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn alt sm" data-act="uploadAll">Upload everything again</button><button class="btn alt sm" data-act="downloadAll">Download everything again</button></div><div class="hint" style="margin-top:10px">Patient numbers (OC-xxxxx) different on phone and laptop? Open this on the device whose numbers are right and tap:</div><button class="btn sm" style="margin-top:4px" data-act="masterNumbers">Use this device’s patient numbers everywhere</button></details></div>
   <div class="card"><b>Import old data (Google Sheet → CSV)</b><div class="hint">In Google Sheets: File → Download → Comma-separated values (.csv). Then choose that file here. Safe to repeat — it will not create duplicates.</div>
    <input type="file" id="impFile" accept=".csv,.txt,text/csv" style="margin-top:8px"></div>
   <div class="card"><b>Saved medicine combinations</b><div class="hint">Created by the tick box at the end of the visit form.</div><button class="btn alt sm" style="margin-top:8px" data-act="showFormulas">View / delete (${live('formulas').length})</button></div>
@@ -793,6 +793,7 @@ const A={
  saveSync(){let u=$('#sUrl').value.trim();const k=$('#sKey').value.trim();if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){toast('That does not look like a Google script address');return}if(!k){toast('Enter the secret key');return}meta.url=u;meta.key=k;metaSave();sync().then(()=>{toast(syncErr?'Sync problem — see message':'Synced ✓')})},
  pillTap(){if(!meta.url){go('settings')}else sync()},
  uploadAll(){if(!ask('Mark all data to be uploaded again?'))return;for(const t of T){const rs=[...DB[t].values()];rs.forEach(r=>r._d=1);idbPut(t,rs)}sync()},
+ masterNumbers(){if(!meta.url){toast('Set up sync first');return}if(!ask('Make this device’s patient numbers the correct ones? Other devices will take these numbers the next time they sync.'))return;const ps=live('patients');if(ps.some(p=>!p.no))assignNumbers();saveMany('patients',live('patients'));sync();toast('Uploading patient numbers…')},
  downloadAll(){meta.since=0;metaSave();sync()},
  impPreview(){impPreview()},impGo(){impGo()},
  expJson(){expJson()},expCsv(){expCsv()},

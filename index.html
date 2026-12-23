@@ -411,13 +411,13 @@ function findFormula(d){const k=norm(d);if(!k)return null;for(const f of DB.form
 function allDiagnoses(){const c=new Map();for(const f of DB.formulas.values())if(!f.deleted)c.set(f.diagnosis,(c.get(f.diagnosis)||0)+1000);for(const v of DB.visits.values())if(!v.deleted&&v.diagnosis)c.set(v.diagnosis,(c.get(v.diagnosis)||0)+1);return [...c.entries()].sort((a,b)=>b[1]-a[1]).slice(0,400).map(x=>x[0])}
 function visitForm(pid,vid){
   const p=DB.patients.get(pid);const old=vid?DB.visits.get(vid):null;const last=visitsOf(pid)[0];
-  const v=old||{date:todayStr(),diagnosis:last?last.diagnosis:'',treatment:'',duration:'1 week',medCharge:last&&last.medCharge!==''?r2((+last.medCharge||0)/weeksOf(last.duration)):'',liquidMl:'',liquidNote:'',liquidMode:'Given',liquidCharge:'',payMode:'Cash',received:'',credit:0,remarks:'',saveFormula:false};
+  const v=old||{date:todayStr(),diagnosis:last?last.diagnosis:'',treatment:last?last.treatment:'',duration:'1 week',medCharge:last&&last.medCharge!==''?r2((+last.medCharge||0)/weeksOf(last.duration)):'',liquidMl:'',liquidNote:'',liquidMode:'Given',liquidCharge:'',payMode:'Cash',received:'',credit:0,remarks:'',saveFormula:false};
   vf={pid,vid:vid||null,touchedRec:!!old,autoFilled:false};
   const lm=v.liquidMl;const lrs=liqRows(v.liquidMl,v.liquidNote);
   openModal(`<h2>${old?'Edit visit':'New visit'} — ${esc(p.name)} <span class="mini">${[p.age?esc(p.age)+'y':'',esc(p.place),esc(p.mobile)].filter(Boolean).join(' • ')}</span></h2>
    <div class="vtop"><div><label>Date</label><input type="date" id="fDate" value="${esc(v.date)}"></div>
    <div><label>Medicine for</label><select id="fDur">${(DURS.includes(v.duration)||!v.duration?DURS:DURS.concat([v.duration])).map(d=>`<option ${d===v.duration?'selected':''}>${esc(d)}</option>`).join('')}</select><input id="fWk" type="number" inputmode="decimal" min="1" placeholder="No. of weeks" hidden style="margin-top:4px"></div>
-   <div class="vdx"><label>Diagnosis / disease${!old&&last?' <a href="#" data-act="newProblem" style="font-weight:600;margin-left:8px">🆕 Different problem? clear disease &amp; medicines</a>':''}</label><input id="fDiag" list="dl" value="${esc(v.diagnosis)}" autocomplete="off"><datalist id="dl">${allDiagnoses().map(d=>`<option value="${esc(d)}">`).join('')}</datalist></div></div>
+   <div class="vdx"><label>Diagnosis / disease${!old&&last?' <button type="button" class="btn alt xs" data-act="newProblem" style="margin-left:8px;vertical-align:middle">🆕 New problem</button>':''}</label><input id="fDiag" list="dl" value="${esc(v.diagnosis)}" autocomplete="off"><datalist id="dl">${allDiagnoses().map(d=>`<option value="${esc(d)}">`).join('')}</datalist></div></div>
    <div id="fSug"></div>
    <div class="fg"><div class="fl">
      <label>Treatment</label><textarea id="fTr" rows="7">${esc(v.treatment)}</textarea>

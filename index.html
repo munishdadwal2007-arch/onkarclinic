@@ -48,7 +48,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--g);box-s
 .tl .d{font-weight:700}
 .med{margin:2px 0}
 .med .n{background:var(--okl);color:var(--ok);border-radius:5px;padding:0 5px;font-size:11px;font-weight:700;margin-left:4px}
-.sug .sg{background:#fff;border:1px solid #cfe3de;border-radius:8px;padding:6px 8px;margin-top:6px}.sug .sgh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px}.sug .sgl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0;border-top:1px dashed #e3ece9}.sug .sgl span{flex:1}
+.sug .sgtop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:2px}.sug .sg{background:#fff;border:1px solid #cfe3de;border-radius:8px;padding:6px 8px;margin-top:6px}.sug .sgh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px}.sug .sgl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0;border-top:1px dashed #e3ece9}.sug .sgl span{flex:1}
 .chg{line-height:1.45;margin-bottom:2px}
 .lrow2{display:flex;gap:6px;align-items:center;margin-top:6px}.lrow2 .lnm{flex:1;min-width:0}.lrow2 .lml{width:92px}.lrow2 .lo{width:70px}.lrow2 .btn{flex:none}
 .med .grp{margin:0 0 5px;line-height:1.4}.med .gq{font-weight:700;color:var(--g,#0f766e);white-space:nowrap}
@@ -169,7 +169,8 @@ header h1{font-size:17px}
  .fg{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
  .cols2.needs{display:grid;grid-template-columns:340px 1fr;gap:12px;align-items:start}
  .cols2.exp{display:grid;grid-template-columns:430px 1fr;gap:12px;align-items:start}
- .ltab{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line,#dfe5e3);border-radius:8px;overflow:hidden;font-size:14px}.ltab th{text-align:left;background:#eef4f2;padding:5px 8px;font-size:12px}.ltab td{text-align:left;padding:5px 8px;border-top:1px solid #e8eeec;vertical-align:middle}.ltab td:first-child,.ltab th:first-child{width:28px;color:#667}.ltab td.act{text-align:right;white-space:nowrap}.ltab td.act .btn{margin-left:4px}
+ .ltab{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line,#dfe5e3);border-radius:8px;overflow:hidden;font-size:14px}.ltab th{text-align:left;background:#eef4f2;padding:5px 8px;font-size:12px}.ltab td{text-align:left;padding:5px 8px;border-top:1px solid #e8eeec;vertical-align:middle}.ltab td:first-child,.ltab th:first-child{width:28px;color:#667}.ltab.sm2{font-size:12px;opacity:.85}.ltab.sm2 th{font-size:11px;padding:3px 6px}.ltab.sm2 td{padding:2px 6px}.ltab.sm2 .btn{padding:1px 7px;font-size:11px;min-height:0}
+.ltab td.act{text-align:right;white-space:nowrap}.ltab td.act .btn{margin-left:4px}
  .cards2{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px}
  .addrow{grid-template-columns:150px 140px 1.3fr 1.5fr auto;align-items:end}
  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:start}
@@ -411,8 +412,8 @@ function findFormula(d){const k=norm(d);if(!k)return null;for(const f of DB.form
 function allDiagnoses(){const c=new Map();for(const f of DB.formulas.values())if(!f.deleted)c.set(f.diagnosis,(c.get(f.diagnosis)||0)+1000);for(const v of DB.visits.values())if(!v.deleted&&v.diagnosis)c.set(v.diagnosis,(c.get(v.diagnosis)||0)+1);return [...c.entries()].sort((a,b)=>b[1]-a[1]).slice(0,400).map(x=>x[0])}
 function visitForm(pid,vid){
   const p=DB.patients.get(pid);const old=vid?DB.visits.get(vid):null;const last=visitsOf(pid)[0];
-  const v=old||{date:todayStr(),diagnosis:last?last.diagnosis:'',treatment:last?last.treatment:'',duration:'1 week',medCharge:last&&last.medCharge!==''?r2((+last.medCharge||0)/weeksOf(last.duration)):'',liquidMl:'',liquidNote:'',liquidMode:'Given',liquidCharge:'',payMode:'Cash',received:'',credit:0,remarks:'',saveFormula:false};
-  vf={pid,vid:vid||null,touchedRec:!!old,autoFilled:false};
+  const carry=old?0:dueOf(pid);const v=old||{otherCharge:carry>0?carry:'',date:todayStr(),diagnosis:last?last.diagnosis:'',treatment:last?last.treatment:'',duration:'1 week',medCharge:last&&last.medCharge!==''?r2((+last.medCharge||0)/weeksOf(last.duration)):'',liquidMl:'',liquidNote:'',liquidMode:'Given',liquidCharge:'',payMode:'Cash',received:'',credit:0,remarks:'',saveFormula:false};
+  vf={pid,vid:vid||null,touchedRec:!!old,autoFilled:false,carry:carry>0?carry:0};
   const lm=v.liquidMl;const lrs=liqRows(v.liquidMl,v.liquidNote);
   openModal(`<h2>${old?'Edit visit':'New visit'} — ${esc(p.name)} <span class="mini">${[p.age?esc(p.age)+'y':'',esc(p.place),esc(p.mobile)].filter(Boolean).join(' • ')}</span></h2>
    <div class="vtop"><div><label>Date</label><input type="date" id="fDate" value="${esc(v.date)}"></div>
@@ -429,7 +430,7 @@ function visitForm(pid,vid){
      <div id="fLiq" ${lrs.length?'':'hidden'}><div class="row3"><div><label>Liquid total (ml)</label><div class="tv" id="fLsum">0 ml</div></div>
      <div><label>Given / prescribed</label><select id="fLmode"><option ${v.liquidMode!=='Prescribed only'?'selected':''} value="Given">Given</option><option ${v.liquidMode==='Prescribed only'?'selected':''} value="Prescribed only">Prescribed only</option></select></div>
      <div><label>Liquid ₹</label><input id="fLch" type="number" inputmode="decimal" value="${v.liquidCharge===''?'':+v.liquidCharge}"></div></div></div>
-     <div class="row2" style="margin-top:4px"><div><label>Others ₹ (any other charge)</label><input id="fOth" type="number" inputmode="decimal" value="${+v.otherCharge?+v.otherCharge:''}"></div><div></div></div>
+     <div class="row2" style="margin-top:4px"><div><label>Others ₹ (any other charge${carry>0?' / previous due':''})</label><input id="fOth" type="number" inputmode="decimal" value="${+v.otherCharge?+v.otherCharge:''}">${carry>0?`<div class="mini" style="color:#b45309">Includes previous credit due ${inr(carry)}</div>`:''}</div><div></div></div>
      <div class="row4" style="margin-top:4px"><div><label>Total</label><div class="tv" id="fTot">₹0</div></div>
      <div><label>Payment</label><select id="fPay"><option ${v.payMode==='Cash'?'selected':''}>Cash</option><option ${v.payMode==='Online'?'selected':''}>Online</option></select></div>
      <div><label>Received ₹</label><input id="fRec" type="number" inputmode="decimal" value="${old?+v.received:''}"></div>
@@ -456,7 +457,8 @@ function suggest(){
   if(q.length<2){box.innerHTML='';return}
   const ms=live('formulas').filter(f=>{const k=f.key||norm(f.diagnosis);return k.includes(q)||q.includes(k)}).sort((a,b)=>((a.key===q?0:1)-(b.key===q?0:1))||a.diagnosis.localeCompare(b.diagnosis)).slice(0,5);
   if(!ms.length){box.innerHTML='';return}
-  box.innerHTML=`<div class="sug"><div class="mini" style="margin-bottom:4px">💡 Saved medicines — tap to use, then edit if needed</div>${ms.map(f=>`<div class="sg"><div class="sgh"><b>${esc(f.diagnosis)}</b><button type="button" class="btn sm" data-act="useFormula" data-id="${esc(f.id)}">Use all</button></div>${fmLines(f).map((l,i)=>`<div class="sgl"><span>${esc(l)}</span><button type="button" class="btn alt xs" data-act="addFormulaLine" data-id="${esc(f.id)}" data-i="${i}" title="Add only this line">＋</button></div>`).join('')}</div>`).join('')}</div>`;
+  if(vf.sugOff===q){box.innerHTML='';return}
+  box.innerHTML=`<div class="sug"><div class="sgtop"><span class="mini">💡 Saved medicines — tap to use, then edit if needed</span><button type="button" class="btn red xs" data-act="closeSug">✕ Close</button></div>${ms.map(f=>`<div class="sg"><div class="sgh"><b>${esc(f.diagnosis)}</b><button type="button" class="btn sm" data-act="useFormula" data-id="${esc(f.id)}">Use all</button></div>${fmLines(f).map((l,i)=>`<div class="sgl"><span>${esc(l)}</span><button type="button" class="btn alt xs" data-act="addFormulaLine" data-id="${esc(f.id)}" data-i="${i}" title="Add only this line">＋</button></div>`).join('')}</div>`).join('')}</div>`;
 }
 function saveVisit(){
   const p=DB.patients.get(vf.pid);const date=$('#fDate').value||todayStr();const diag=$('#fDiag').value.trim();const tr=$('#fTr').value.trim();
@@ -465,7 +467,8 @@ function saveVisit(){
   const lmode=$('#fLmode').value;const lch=lml?(lmode==='Prescribed only'?0:(+$('#fLch').value||0)):0;
   const oth=+$('#fOth').value||0;const tot=med+lch+oth;const rec=$('#fRec').value===''?tot:(+$('#fRec').value||0);
   const o=vf.vid?DB.visits.get(vf.vid):{id:uid('V'),sr:nextSr(),deleted:false};
-  Object.assign(o,{patientId:p.id,patientName:p.name,mobile:p.mobile,date,diagnosis:diag,treatment:tr,duration:durV,medCharge:med,otherCharge:oth,liquidMl:lml,liquidNote:lml?lnoteV:'',liquidMode:lml?lmode:'',liquidCharge:lch,payMode:$('#fPay').value,received:rec,credit:Math.max(0,tot-rec),remarks:$('#fRem').value.trim(),saveFormula:$('#fSave').checked});
+  Object.assign(o,{patientId:p.id,patientName:p.name,mobile:p.mobile,date,diagnosis:diag,treatment:tr,duration:durV,medCharge:med,otherCharge:oth,liquidMl:lml,liquidNote:lml?lnoteV:'',liquidMode:lml?lmode:'',liquidCharge:lch,payMode:$('#fPay').value,received:rec,credit:Math.max(0,tot-rec),remarks:($('#fRem').value.trim()+((!vf.vid&&vf.carry>0&&oth>=vf.carry)?(($('#fRem').value.trim()?' • ':'')+'Includes previous due '+inr(vf.carry)):'')),saveFormula:$('#fSave').checked});
+  if(!vf.vid&&vf.carry>0&&oth>=vf.carry){const old=visitsOf(p.id).filter(x=>x.id!==o.id&&(+x.credit||0)>0);old.forEach(x=>{x.remarks=(x.remarks?x.remarks+' • ':'')+'Credit '+inr(x.credit)+' carried to visit of '+dmy(date);x.credit=0});if(old.length)saveMany('visits',old)}
   save('visits',o);
   if(o.saveFormula&&diag&&tr){let f=findFormula(diag)||{id:uid('F'),key:norm(diag),deleted:false};f.diagnosis=diag;f.treatment=tr;save('formulas',f)}
   closeModal();toast('Visit saved ✓');refreshPatients();
@@ -483,13 +486,13 @@ function mergeDialog(id){
 /* ============ TO BUY ============ */
 function viewNeeds(){
   const all=live('needs');const pend=all.filter(x=>!x.done).sort((a,b)=>b.createdAt-a.createdAt);const done=all.filter(x=>x.done).sort((a,b)=>b.doneAt-a.doneAt).slice(0,40);
-  $('#view').innerHTML=`<div class="cols2 needs"><div><div class="card"><b>Medicine about to finish</b>
+  $('#view').innerHTML=`<div class="cols2 needs"><div><div class="card"><b>Medicines to Buy</b>
    <input id="nm" placeholder="Medicine name / potency" autocomplete="off" style="margin-top:6px"><input id="nn" placeholder="Note (optional) e.g. 2 bottles" style="margin-top:6px">
    <button class="btn big" style="margin:8px 0 0" data-act="addNeed">＋ Add to buy list</button></div></div>
    <div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><h3 style="margin:2px 0">To buy (${pend.length})</h3><button class="btn sm" data-act="shareNeeds">📤 Share list</button></div>
    ${pend.length?`<table class="ltab"><tr><th>#</th><th>Medicine</th><th>Note</th><th>Noted</th><th></th></tr>${pend.map((n,i)=>`<tr><td>${i+1}</td><td><b>${esc(n.medicine)}</b></td><td>${esc(n.note||'')}</td><td class="mini">${dmy(new Date(n.createdAt).toISOString().slice(0,10))}</td><td class="act"><button class="btn sm" data-act="needDone" data-id="${esc(n.id)}">✓ Bought</button><button class="btn red sm" data-act="needDel" data-id="${esc(n.id)}">✕</button></td></tr>`).join('')}</table>`:'<div class="card">Nothing pending 🎉</div>'}
-   <h3 style="margin:14px 0 2px">Bought recently (${done.length})</h3>
-   ${done.length?`<table class="ltab"><tr><th>#</th><th>Medicine</th><th>Note</th><th>Bought on</th><th></th></tr>${done.map((n,i)=>`<tr><td>${i+1}</td><td>${esc(n.medicine)}</td><td>${esc(n.note||'')}</td><td class="mini">${dmy(new Date(n.doneAt).toISOString().slice(0,10))}</td><td class="act"><button class="btn alt sm" data-act="needUndo" data-id="${esc(n.id)}">Undo</button></td></tr>`).join('')}</table>`:'<div class="card mini">Nothing bought yet.</div>'}</div></div>`;
+   <h3 style="margin:14px 0 2px;font-size:13px;color:#667">Bought recently (${done.length})</h3>
+   ${done.length?`<table class="ltab sm2"><tr><th>#</th><th>Medicine</th><th>Note</th><th>Bought on</th><th></th></tr>${done.map((n,i)=>`<tr><td>${i+1}</td><td>${esc(n.medicine)}</td><td>${esc(n.note||'')}</td><td class="mini">${dmy(new Date(n.doneAt).toISOString().slice(0,10))}</td><td class="act"><button class="btn alt sm" data-act="needUndo" data-id="${esc(n.id)}">Undo</button></td></tr>`).join('')}</table>`:'<div class="card mini">Nothing bought yet.</div>'}</div></div>`;
 }
 function quickNeed(){openModal(`<h2>Note medicine to buy</h2><label>Medicine</label><input id="qnm" autocomplete="off" placeholder="Medicine name / potency"><label>Note (optional)</label><input id="qnn"><div style="display:flex;gap:8px;margin-top:14px"><button class="btn" style="flex:1" data-act="quickNeedSave">Add</button><button class="btn red" data-act="closeModal">Cancel</button></div>`);setTimeout(()=>$('#qnm')&&$('#qnm').focus(),50)}
 
@@ -837,6 +840,7 @@ const A={
  uploadAll(){if(!ask('Mark all data to be uploaded again?'))return;for(const t of T){const rs=[...DB[t].values()];rs.forEach(r=>r._d=1);idbPut(t,rs)}sync()},
  masterNumbers(){if(!meta.url){toast('Set up sync first');return}if(!ask('Make this device’s patient numbers the correct ones? Other devices will take these numbers the next time they sync.'))return;const ps=live('patients');if(ps.some(p=>!p.no))assignNumbers();saveMany('patients',live('patients'));sync();toast('Uploading patient numbers…')},
  newProblem(){$('#fDiag').value='';$('#fTr').value='';$('#fMed').value='';$('#fSug').innerHTML='';vf.autoFilled=false;document.querySelectorAll('#fLrows .lrow2').forEach(r=>r.remove());$('#fLch').value='';vf.showL();$('#fDiag').focus()},
+ closeSug(){vf.sugOff=norm($('#fDiag').value);$('#fSug').innerHTML=''},
  liqAdd(){$('#fLrows').insertAdjacentHTML('beforeend',lrowH({n:'',ml:'30'}));vf.showL()},
  liqDel(el){el.closest('.lrow2').remove();vf.showL()},
  downloadAll(){meta.since=0;metaSave();sync()},
@@ -844,7 +848,7 @@ const A={
  expJson(){expJson()},expCsv(){expCsv()},
  setPin(){pinMode='new';pinUI('','Choose a 4-digit PIN');$('#lpad').lastChild.style.visibility='visible'},
  offPin(){if(!ask('Remove the PIN lock?'))return;delete meta.pin;metaSave();viewSettings()},
- showFormulas(){const fs=live('formulas').sort((a,b)=>a.diagnosis.localeCompare(b.diagnosis));openModal(`<h2>Saved medicine combinations</h2>${fs.map(f=>`<div class="card"><b>${esc(f.diagnosis)}</b><div class="med">${esc(f.treatment)}</div><button class="btn red sm" data-act="delFormula" data-id="${esc(f.id)}">Delete</button></div>`).join('')||'<div class="card">None saved yet.</div>'}<button class="btn" data-act="closeModal">Close</button>`)},
+ showFormulas(){const fs=live('formulas').sort((a,b)=>a.diagnosis.localeCompare(b.diagnosis));openModal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><h2 style="margin:0">Saved medicine combinations</h2><button class="btn red sm" style="width:auto" data-act="closeModal">✕ Close</button></div>${fs.map(f=>`<div class="card"><b>${esc(f.diagnosis)}</b><div class="med" style="white-space:pre-line">${esc(f.treatment)}</div><button class="btn red sm" data-act="delFormula" data-id="${esc(f.id)}">Delete</button></div>`).join('')||'<div class="card">None saved yet.</div>'}`)},
  delFormula(el){if(!ask('Delete this saved combination?'))return;const f=DB.formulas.get(el.dataset.id);f.deleted=true;save('formulas',f);A.showFormulas()}
 };
 document.addEventListener('click',e=>{

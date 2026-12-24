@@ -200,11 +200,12 @@ header h1{font-size:17px}
 <script>
 (()=>{'use strict';
 /* ============ constants & schema (keep identical to the Google Sheet script) ============ */
-const T=['patients','visits','formulas','needs','expenses','prescriptions','settings'];
+const T=['patients','visits','formulas','needs','expenses','prescriptions','settings','shipments'];
 const S={
- patients:{cols:['id','name','age','sex','place','mobile','notes','sr','no','createdAt','updatedAt','deleted'],num:['sr','no','createdAt','updatedAt'],bool:['deleted']},
+ patients:{cols:['id','name','age','sex','place','mobile','notes','address','pin','sr','no','createdAt','updatedAt','deleted'],num:['sr','no','createdAt','updatedAt'],bool:['deleted']},
  visits:{cols:['id','patientId','patientName','mobile','date','sr','diagnosis','treatment','duration','medCharge','otherCharge','liquidMl','liquidNote','liquidMode','liquidCharge','payMode','received','credit','remarks','saveFormula','updatedAt','deleted'],num:['sr','medCharge','otherCharge','liquidCharge','received','credit','updatedAt'],bool:['saveFormula','deleted']},
  formulas:{cols:['id','key','diagnosis','treatment','updatedAt','deleted'],num:['updatedAt'],bool:['deleted']},
+ shipments:{cols:['id','patientId','date','courier','trackingId','note','updatedAt','deleted'],num:['updatedAt'],bool:['deleted']},
  needs:{cols:['id','medicine','note','done','createdAt','doneAt','updatedAt','deleted'],num:['createdAt','doneAt','updatedAt'],bool:['done','deleted']},
  expenses:{cols:['id','date','category','amount','note','updatedAt','deleted'],num:['amount','updatedAt'],bool:['deleted']},
  prescriptions:{cols:['id','patientId','visitId','printedAt','data','updatedAt','deleted'],num:['printedAt','updatedAt'],bool:['deleted']},
@@ -228,6 +229,7 @@ const pad2=n=>String(n).padStart(2,'0');
 const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
 const dmy=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(s||'');return m?m[3]+'-'+m[2]+'-'+m[1]:(s||'—')};
 const inr=n=>'₹'+(Math.round((+n||0)*100)/100).toLocaleString('en-IN');
+const shipsOf=pid=>live('shipments').filter(x=>x.patientId===pid).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updatedAt||0)-(a.updatedAt||0));
 const norm=s=>String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim();
 const digits=s=>String(s==null?'':s).replace(/\D/g,'');
 const hash=s=>{let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return(4294967296*(2097151&h2)+(h1>>>0)).toString(36)};
@@ -240,7 +242,12 @@ function coerce(t,r){const o={};for(const c of S[t].cols){let v=r[c];if(S[t].num
 /* ============ storage (IndexedDB, everything also kept in memory) ============ */
 const DB={};T.forEach(t=>DB[t]=new Map());
 let idb=null,meta={},storageOK=true;
-function openDBn(name){return new Promise((res,rej)=>{const r=indexedDB.open(name,100+T.length);r.onupgradeneeded=()=>{const d=r.result;T.forEach(t=>{if(!d.objectStoreNames.contains(t))d.createObjectStore(t,{keyPath:'id'})});if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function dbBlockedMsg(){if(document.getElementById('dbBlk'))return;const d=document.createElement('div');d.id='dbBlk';d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;background:#b45309;color:#fff;padding:12px;text-align:center;font-size:15px';d.textContent='Please close every other Onkar Clinic window or tab, then reload this page.';document.body.appendChild(d)}
+function openDBn(name){return new Promise((res,rej)=>{const r=indexedDB.open(name);r.onerror=()=>rej(r.error);r.onblocked=dbBlockedMsg;
+  r.onsuccess=()=>{const d=r.result;d.onversionchange=()=>d.close();const need=[...T,'meta'].filter(n=>!d.objectStoreNames.contains(n));if(!need.length){res(d);return}
+    const v=d.version+1;d.close();const r2=indexedDB.open(name,v);r2.onblocked=dbBlockedMsg;
+    r2.onupgradeneeded=()=>{const d2=r2.result;T.forEach(t=>{if(!d2.objectStoreNames.contains(t))d2.createObjectStore(t,{keyPath:'id'})});if(!d2.objectStoreNames.contains('meta'))d2.createObjectStore('meta')};
+    r2.onsuccess=()=>{const d2=r2.result;d2.onversionchange=()=>d2.close();const bb=document.getElementById('dbBlk');if(bb)bb.remove();res(d2)};r2.onerror=()=>rej(r2.error)}})}
 function dbGood(d){try{if(![...T,'meta'].every(n=>d.objectStoreNames.contains(n)))return false;const tx=d.transaction([...T,'meta']);return T.every(t=>tx.objectStore(t).keyPath==='id')&&tx.objectStore('meta').keyPath===null}catch(e){return false}}
 async function openDB(){for(const n of['onkar-clinic-data','onkar-clinic-data-b','onkar-clinic-data-c']){try{const d=await openDBn(n);if(dbGood(d))return d;d.close()}catch(e){}}throw new Error('no usable database')}
 function idbPut(t,recs){if(!idb||!recs.length)return Promise.resolve();return new Promise((res,rej)=>{const tx=idb.transaction(t,'readwrite');const s=tx.objectStore(t);recs.forEach(x=>s.put(x));tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}
@@ -344,7 +351,7 @@ function renderDetail(){
   <button class="btn alt sm mobonly" data-act="back" style="margin-bottom:6px">← Back to search</button>
   <div class="card phd">
    <div class="phl1"><b class="pn">${esc(p.name)}</b><div class="ph2">${[p.age||p.sex?'<span>'+(p.age?esc(p.age)+' yrs':'')+(p.age&&p.sex?' / ':'')+esc(p.sex||'')+'</span>':'',p.place?'<span>📍 '+esc(p.place)+'</span>':'',p.mobile?'<span>📱 '+esc(p.mobile)+'</span>':'','<span class="pno">'+pno(p.no)+'</span>'].filter(Boolean).join('<i class="dot">•</i>')}</div><span class="sp"></span><div class="pha2"><button class="btn sm" data-act="newVisit" data-id="${esc(p.id)}">＋ New visit / follow-up</button><button class="btn alt sm" data-act="editPatient" data-id="${esc(p.id)}">Edit</button><button class="btn alt sm" data-act="mergePatient" data-id="${esc(p.id)}">Merge</button><button class="btn red sm" data-act="delPatient" data-id="${esc(p.id)}">Delete</button></div></div>
-   ${(due>0||p.notes||same.length)?`<div class="phl2">${due>0?`<span class="badge">Credit due ${inr(due)}</span>`:''}${p.notes?`<span class="mini" style="font-size:13px;color:#445">${esc(p.notes)}</span>`:''}${same.length?`<span class="mini">Same mobile: ${same.map(x=>`<a href="#" data-act="openPatient" data-id="${esc(x.id)}">${esc(x.name)}</a>`).join(', ')}</span>`:''}</div>`:''}
+   ${(due>0||p.notes||same.length||p.address||shipsOf(p.id).length)?`<div class="phl2">${due>0?`<span class="badge">Credit due ${inr(due)}</span>`:''}${p.notes?`<span class="mini" style="font-size:13px;color:#445">${esc(p.notes)}</span>`:''}${p.address?`<span class="mini" style="font-size:13px;color:#445;white-space:pre-line">📦 ${esc(p.address)}${p.pin?' - '+esc(p.pin):''}</span><button class="btn alt xs" data-act="copyAddr" data-id="${esc(p.id)}">Copy address</button>`:''}${(p.address||shipsOf(p.id).length)?`<button class="btn alt xs" data-act="showShips" data-id="${esc(p.id)}">🚚 Tracking IDs (${shipsOf(p.id).length})</button>`:''}${same.length?`<span class="mini">Same mobile: ${same.map(x=>`<a href="#" data-act="openPatient" data-id="${esc(x.id)}">${esc(x.name)}</a>`).join(', ')}</span>`:''}</div>`:''}
   </div>
   <div class="hhead"><div>Date</div><div>Diagnosis</div><div>Treatment</div><div>Liquid</div><div>Charges</div><div>Remarks</div><div></div></div>
   ${vs.length?vs.map((v,i)=>visitRow(v,vs[i+1],vs.length-i)).join(''):'<div class="card">No visits yet. Tap “＋ New visit”.</div>'}`;
@@ -381,24 +388,28 @@ function visitRow(v,prev,no){
 
 /* ============ patient form ============ */
 function patientForm(id,pre){
-  const p=id?DB.patients.get(id):Object.assign({name:'',age:'',sex:'',place:'',mobile:'',notes:''},pre||{});
+  const p=id?DB.patients.get(id):Object.assign({name:'',age:'',sex:'',place:'',mobile:'',notes:'',address:'',pin:''},pre||{});
   openModal(`<h2>${id?'Edit patient':'New patient'}</h2>
    <label>Full name *</label><input id="pName" value="${esc(p.name)}" autocomplete="off" style="text-transform:uppercase">
    <div class="row3"><div><label>Age</label><input id="pAge" value="${esc(p.age)}" inputmode="numeric"></div><div><label>Sex</label><select id="pSex"><option value="">—</option>${['Male','Female','Other'].map(x=>`<option ${p.sex===x?'selected':''}>${x}</option>`).join('')}</select></div><div><label>Place</label><input id="pPlace" value="${esc(p.place)}"></div></div>
    <label>Mobile number</label><input id="pMob" value="${esc(p.mobile)}" inputmode="numeric" autocomplete="off">
    <div id="pShare" class="hint"></div>
    <label>Note (optional)</label><input id="pNote" value="${esc(p.notes)}">
+   <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:600"><input type="checkbox" id="pCour" style="width:auto" ${p.address?'checked':''}> 📦 Send medicine by courier (add address)</label>
+   <div id="pAddrBox" ${p.address?'':'hidden'}><label>Full address</label><textarea id="pAddr" rows="3" placeholder="House no, street, area, city, state">${esc(p.address)}</textarea>
+   <label>PIN code</label><input id="pPin" value="${esc(p.pin)}" inputmode="numeric" maxlength="6" style="max-width:140px"></div>
    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn" data-act="savePatient" data-id="${id||''}" data-visit="0">Save</button>
    ${id?'':'<button class="btn alt" data-act="savePatient" data-id="" data-visit="1">Save & add visit</button>'}
    <button class="btn red" data-act="closeModal">Cancel</button></div>`);
   const chk=()=>{const m=digits($('#pMob').value);const o=m.length>=5?live('patients').filter(x=>x.id!==id&&digits(x.mobile)===m):[];$('#pShare').innerHTML=o.length?'ℹ️ This number is already used by: <b>'+o.map(x=>esc(x.name)).join(', ')+'</b>. That is fine — each person still gets a separate record.':''};
   $('#pMob').oninput=chk;chk();
+  $('#pCour').onchange=()=>{$('#pAddrBox').hidden=!$('#pCour').checked;if($('#pCour').checked)$('#pAddr').focus()};
 }
 function savePatient(id,withVisit){
   const name=$('#pName').value.trim().replace(/\s+/g,' ').toUpperCase();if(!name){toast('Please enter the name');return}
   let p=id?DB.patients.get(id):{id:uid('P'),sr:0,no:maxNo()+1,createdAt:Date.now(),deleted:false};
   const nameChanged=id&&(p.name!==name||p.mobile!==$('#pMob').value.trim());
-  Object.assign(p,{name,age:$('#pAge').value.trim(),sex:$('#pSex').value,place:$('#pPlace').value.trim(),mobile:$('#pMob').value.trim(),notes:$('#pNote').value.trim()});
+  Object.assign(p,{name,age:$('#pAge').value.trim(),sex:$('#pSex').value,place:$('#pPlace').value.trim(),mobile:$('#pMob').value.trim(),notes:$('#pNote').value.trim(),address:$('#pCour').checked?$('#pAddr').value.trim():'',pin:$('#pCour').checked?$('#pPin').value.trim():''});
   save('patients',p);
   if(nameChanged){const vs=visitsOf(p.id).map(v=>Object.assign(v,{patientName:p.name,mobile:p.mobile}));saveMany('visits',vs)}
   closeModal();toast('Patient saved ✓');
@@ -828,6 +839,17 @@ const A={
   window.__shEd=false;const gen=()=>{if(window.__shEd)return;const ids=[...document.querySelectorAll('.shchk')].filter(c=>c.checked).map(c=>c.dataset.id);const items=ids.map(id=>DB.needs.get(id)).filter(Boolean);$('#shText').value='*Medicine order — Onkar Clinic*\nDate: '+dmy(todayStr())+'\n\n'+items.map((n,i)=>(i+1)+'. '+n.medicine+(n.note?' — '+n.note:'')).join('\n')+'\n\nPlease confirm availability and price. Thank you.'};
   document.querySelectorAll('.shchk').forEach(c=>c.onchange=gen);$('#shText').oninput=()=>{window.__shEd=true};gen()},
  shWa(){const t=$('#shText').value.trim();if(!t){toast('Message is empty');return}let n=digits($('#shSeller').value);if(n.length===10)n='91'+n;if(n.length===11&&n[0]==='0')n='91'+n.slice(1);meta.seller=digits($('#shSeller').value);metaSave();window.open('https://wa.me/'+n+'?text='+encodeURIComponent(t),'_blank')},
+ showShips(el){const pid=el&&el.dataset?el.dataset.id:el;const p=DB.patients.get(pid);if(!p)return;const L=shipsOf(pid);
+  const cs=[...new Set(live('shipments').map(x=>x.courier).filter(Boolean))];
+  openModal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><h2 style="margin:0">🚚 Courier tracking — ${esc(p.name)}</h2><button class="btn red sm" style="width:auto" data-act="closeModal">✕ Close</button></div>
+   <div class="card"><div class="row3"><div><label>Date sent</label><input id="shDate" type="date" value="${todayStr()}"></div><div><label>Courier</label><input id="shCour" list="shCl" autocomplete="off" placeholder="e.g. DTDC"><datalist id="shCl">${cs.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div><div><label>Tracking ID</label><input id="shTrk" autocomplete="off"></div></div>
+   <label>Note (optional)</label><input id="shNote" placeholder="e.g. 1 month medicines"><button class="btn" style="margin-top:8px" data-act="saveShip" data-id="${esc(pid)}">Save tracking ID</button></div>
+   ${L.length?`<table class="ltab"><tr><th>Date</th><th>Courier</th><th>Tracking ID</th><th>Note</th><th></th></tr>${L.map(x=>`<tr><td style="white-space:nowrap">${dmy(x.date)}</td><td>${esc(x.courier||'')}</td><td><b>${esc(x.trackingId)}</b></td><td class="mini">${esc(x.note||'')}</td><td class="act"><button class="btn alt xs" data-act="copyTrk" data-id="${esc(x.id)}">Copy</button><button class="btn red xs" data-act="delShip" data-id="${esc(x.id)}" data-pid="${esc(pid)}">✕</button></td></tr>`).join('')}</table>`:'<div class="card mini">No tracking IDs saved yet.</div>'}`)},
+ saveShip(el){const pid=el.dataset.id;const t=$('#shTrk').value.trim();if(!t){toast('Enter the tracking ID');return}
+  save('shipments',{id:uid('S'),patientId:pid,date:$('#shDate').value||todayStr(),courier:$('#shCour').value.trim(),trackingId:t,note:$('#shNote').value.trim(),deleted:false});toast('Saved ✓');A.showShips(pid);if(nav.tab==='patients')render()},
+ delShip(el){if(!ask('Delete this tracking ID?'))return;const x=DB.shipments.get(el.dataset.id);if(!x)return;x.deleted=true;save('shipments',x);A.showShips(el.dataset.pid);if(nav.tab==='patients')render()},
+ copyTrk(el){const x=DB.shipments.get(el.dataset.id);if(!x)return;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(x.trackingId):Promise.reject()).then(()=>toast('Tracking ID copied ✓')).catch(()=>toast('Could not copy'))},
+ copyAddr(el){const p=DB.patients.get(el.dataset.id);if(!p)return;const t=[p.name,p.address+(p.pin?' - '+p.pin:''),p.mobile?'Mobile: '+p.mobile:''].filter(Boolean).join('\n');(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Address copied ✓')).catch(()=>toast('Could not copy'))},
  shCopy(){const t=$('#shText').value;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Copied ✓')).catch(()=>{$('#shText').select();try{document.execCommand('copy');toast('Copied ✓')}catch(e){toast('Press Ctrl+C to copy')}})},
  needDone(el){const n=DB.needs.get(el.dataset.id);n.done=true;n.doneAt=Date.now();save('needs',n);viewNeeds();badge()},
  needUndo(el){const n=DB.needs.get(el.dataset.id);n.done=false;n.doneAt=0;save('needs',n);viewNeeds();badge()},

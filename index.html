@@ -149,7 +149,7 @@ header h1{font-size:17px}
  #app{max-width:1500px;padding-bottom:0}
  header{padding:6px 16px}
  .tabs{position:static;border:0;background:none;padding:0;margin-left:14px;flex:1;display:flex;gap:4px}
- .tabs button{flex:none;color:#fff;padding:6px 14px;border-radius:8px;font-size:14px;display:flex;gap:6px;align-items:center}
+ .tabs button{flex:none;color:#fff;padding:6px 10px;border-radius:8px;font-size:14px;display:flex;gap:6px;align-items:center}
  .tabs button span{display:inline;font-size:16px}
  .tabs button.on{background:rgba(255,255,255,.22);color:#fff}
  .tabs i{position:static;margin-left:2px}
@@ -158,10 +158,10 @@ header h1{font-size:17px}
  .c-t{margin-top:0}
  .split{display:grid;grid-template-columns:370px 1fr;gap:12px;height:calc(100vh - 56px)}
  .split .left,.split .right,.split.has-pid .left,.split.has-pid .right{display:block;overflow:auto;height:100%;padding-right:2px}
- .hhead,.hrow{display:grid;grid-template-columns:96px 120px minmax(150px,1.7fr) 130px 130px minmax(80px,.8fr) 98px;gap:8px;align-items:start}
+ .hhead,.hrow{display:grid;grid-template-columns:64px minmax(66px,1.6fr) minmax(170px,4.4fr) minmax(86px,2fr) minmax(86px,1.5fr) minmax(48px,1fr) 44px;gap:8px;align-items:start}
  .hhead{font-size:12px;font-weight:700;color:var(--mu);padding:4px 8px;position:sticky;top:0;background:var(--bg);z-index:2}
  .hrow{border-radius:0 8px 8px 0;margin-bottom:3px;padding:4px 8px}
- .c-a{margin:0}
+ .c-a{margin:0;flex-direction:column;align-items:center;gap:4px}
  .mask{align-items:center}
  .sheet{border-radius:16px;max-height:96vh;max-width:1000px;padding:12px 18px 14px}
  .sheet.sm{max-width:520px}
@@ -175,6 +175,7 @@ header h1{font-size:17px}
  .addrow{grid-template-columns:150px 140px 1.3fr 1.5fr auto;align-items:end}
  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:start}
  .toast{bottom:24px}
+ @media(max-width:1060px){.tabs button{padding:6px 7px;font-size:13px}.tabs{margin-left:6px}}
 }
 </style>
 </head>
@@ -186,6 +187,7 @@ header h1{font-size:17px}
       <button data-tab="patients"><span>👥</span>Patients</button>
       <button data-tab="needs"><span>🛒</span>To Buy<i id="nb" hidden></i></button>
       <button data-tab="expenses"><span>🧾</span>Expenses</button>
+      <button data-tab="reports"><span>📊</span>Reports</button>
       <button data-tab="settings"><span>⚙️</span>Settings</button>
     </nav>
     <button class="hbtn" data-act="quickNeed">＋ To Buy</button>
@@ -227,8 +229,10 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const pad2=n=>String(n).padStart(2,'0');
 const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
+const dmy2=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(s||'');return m?m[3]+'/'+m[2]+'/'+m[1].slice(2):(s||'—')};
 const dmy=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(s||'');return m?m[3]+'-'+m[2]+'-'+m[1]:(s||'—')};
 const inr=n=>'₹'+(Math.round((+n||0)*100)/100).toLocaleString('en-IN');
+const trkUrl=id=>'https://t.17track.net/en#nums='+encodeURIComponent(String(id||'').trim());
 const shipsOf=pid=>live('shipments').filter(x=>x.patientId===pid).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updatedAt||0)-(a.updatedAt||0));
 const norm=s=>String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim();
 const digits=s=>String(s==null?'':s).replace(/\D/g,'');
@@ -277,30 +281,54 @@ function visitNo(v){const a=visitsOf(v.patientId);const i=a.findIndex(x=>x.id===
 function nextSr(){let m=0;for(const v of DB.visits.values())if(v.sr>m)m=v.sr;return m+1}
 
 /* ============ navigation ============ */
-const nav={tab:'patients',pid:null,q:['','',''],month:todayStr().slice(0,7),showDone:false};
+const nav={tab:'patients',pid:null,q:['','',''],month:todayStr().slice(0,7),rmonth:todayStr().slice(0,7),showDone:false};
 function render(){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===nav.tab));
   const v=$('#view');
   if(nav.tab==='patients')viewPatients();
   else if(nav.tab==='needs')viewNeeds();
   else if(nav.tab==='expenses')viewExpenses();
+  else if(nav.tab==='reports')viewReports();
   else viewSettings();
-  badge();
+  bkBanner();badge();
 }
+function bkDays(){return meta.lastBackup?Math.floor((Date.now()-meta.lastBackup)/864e5):null}
+function bkBanner(){const old=document.getElementById('bkBar');if(old)old.remove();
+  if(nav.tab!=='patients'||!DB.patients.size)return;const d=bkDays();
+  if(d!==null&&d<7)return;if(meta.bkSnooze&&Date.now()<meta.bkSnooze)return;
+  const e=document.createElement('div');e.id='bkBar';e.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff4d6;border:1px solid #e6c55c;border-radius:8px;padding:6px 10px;margin:0 0 8px;font-size:13px';
+  e.innerHTML='<span style="flex:1;min-width:150px">'+(d===null?'You have not taken a backup yet.':'Last backup was '+d+' days ago.')+'</span><button class="btn sm" style="width:auto" data-act="bkNow">Backup now</button><button class="btn alt sm" style="width:auto" data-act="bkLater">Later</button>';
+  $('#view').prepend(e)}
 function badge(){const n=live('needs').filter(x=>!x.done).length;const b=$('#nb');b.hidden=!n;b.textContent=n}
-function go(tab,pid){nav.tab=tab;nav.pid=pid||null;render();window.scrollTo(0,0)}
+let privUntil=0,privFn=null;
+const privOn=()=>!!meta.pin&&meta.privPin!==0;
+function needPriv(fn){if(privOn()&&Date.now()>privUntil){pinMode='priv';privFn=fn;pinUI('','Enter PIN to view');$('#lpad').lastChild.style.visibility='visible';return}fn()}
+function go(tab,pid){if(tab==='reports'&&nav.tab!=='reports')return needPriv(()=>go2(tab,pid));go2(tab,pid)}
+function go2(tab,pid){nav.tab=tab;nav.pid=pid||null;render();window.scrollTo(0,0)}
 
 /* ============ modal ============ */
 function openModal(html){const big=html.indexOf('id="fDate"')>=0;$('#modal').innerHTML='<div class="mask" id="mk"><div class="sheet'+(big?'':' sm')+'">'+html+'</div></div>'}
 function closeModal(){$('#modal').innerHTML=''}
 const modalOpen=()=>!!$('#modal').firstChild;
 function ask(msg){return confirm(msg)}
+function toastUndo(msg,fn){const e=document.createElement('div');e.className='toast';e.appendChild(document.createTextNode(msg+' '));const b=document.createElement('button');b.textContent='Undo';b.style.cssText='margin-left:8px;background:#fff;color:#16211f;border:0;border-radius:99px;padding:3px 12px;font-weight:700;cursor:pointer';b.onclick=()=>{e.remove();fn()};e.appendChild(b);document.body.appendChild(e);setTimeout(()=>e.remove(),8000)}
+const DEL_DAYS=30;
+function undelRec(t,id){const r=DB[t].get(id);if(!r)return;
+  if(t==='patients'){const vs=[...DB.visits.values()].filter(v=>v.patientId===id&&v.deleted&&Math.abs((v.updatedAt||0)-(r.updatedAt||0))<2000);if(vs.length)saveMany('visits',vs.map(v=>Object.assign(v,{deleted:false})))}
+  r.deleted=false;save(t,r)}
+function delList(){const lim=Date.now()-DEL_DAYS*864e5;const L=[];
+  for(const p of DB.patients.values())if(p.deleted&&(p.updatedAt||0)>lim){const n=[...DB.visits.values()].filter(v=>v.patientId===p.id&&v.deleted&&Math.abs((v.updatedAt||0)-(p.updatedAt||0))<2000).length;L.push({t:'patients',id:p.id,at:p.updatedAt,title:p.name||'(no name)',sub:[p.age?p.age+' yrs':'',p.place,p.mobile,n+' visit'+(n===1?'':'s')].filter(Boolean).join(' • ')})}
+  for(const v of DB.visits.values())if(v.deleted&&(v.updatedAt||0)>lim){const p=DB.patients.get(v.patientId);if(p&&p.deleted)continue;L.push({t:'visits',id:v.id,at:v.updatedAt,title:(p?p.name:v.patientName||'?')+' — visit '+dmy2(v.date),sub:[v.diagnosis,(v.treatment||'').replace(/\s+/g,' ').slice(0,60)].filter(Boolean).join(' • ')})}
+  for(const e of DB.expenses.values())if(e.deleted&&(e.updatedAt||0)>lim)L.push({t:'expenses',id:e.id,at:e.updatedAt,title:'Expense ₹'+(e.amount||0)+' — '+dmy2(e.date),sub:[e.category,e.note].filter(Boolean).join(' • ')});
+  for(const x of DB.shipments.values())if(x.deleted&&(x.updatedAt||0)>lim){const p=DB.patients.get(x.patientId);L.push({t:'shipments',id:x.id,at:x.updatedAt,title:'Tracking ID '+(x.trackingId||''),sub:[p?p.name:'',x.courier,dmy2(x.date)].filter(Boolean).join(' • ')})}
+  return L.sort((a,b)=>b.at-a.at)}
 
 /* ============ PATIENTS: search + detail (two panes on wide screens) ============ */
 function viewPatients(){
   $('#view').innerHTML=`${storageOK?'':'<div class="warnbox">This browser cannot keep data on this device. Open the app from the hosted link (see guide) or use Chrome/Edge.</div>'}
   <div class="split${nav.pid?' has-pid':''}" id="split">
    <div class="left">
+    <div id="todayBar"></div>
     <div class="srch"><input id="qn" autocomplete="off" placeholder="🔍 Name or OC-12"><input id="qm" inputmode="numeric" autocomplete="off" placeholder="Mobile"><input id="qd" list="qdl" autocomplete="off" placeholder="Disease"><datalist id="qdl">${allDiagnoses().slice(0,300).map(d=>`<option value="${esc(d)}">`).join('')}</datalist><button class="btn" data-act="newPatient">＋ New patient</button></div>
     <div id="res"></div>
    </div>
@@ -308,7 +336,7 @@ function viewPatients(){
   </div>`;
   $('#qn').value=nav.q[0];$('#qm').value=nav.q[1];$('#qd').value=nav.q[2]||'';
   $('#qn').oninput=$('#qm').oninput=$('#qd').oninput=()=>{nav.q=[$('#qn').value,$('#qm').value,$('#qd').value];runSearch()};
-  runSearch();renderDetail();
+  todayBar();runSearch();renderDetail();
 }
 const matchDz=(pid,dz)=>visitsOf(pid).filter(v=>norm(v.diagnosis).includes(dz));
 function runSearch(){
@@ -340,7 +368,20 @@ function showPatient(id){
   document.querySelectorAll('.pt').forEach(b=>b.classList.toggle('sel',b.dataset.id===id));
   renderDetail();const d=$('#detail');if(d)d.scrollTop=0;window.scrollTo(0,0);
 }
-function refreshPatients(){if(nav.tab==='patients'&&$('#split')){runSearch();renderDetail()}else render();badge()}
+const vTotal=v=>(+v.medCharge||0)+(+v.otherCharge||0)+(+v.liquidCharge||0);
+const vRecv=v=>(v.received===''||v.received==null)?Math.max(0,vTotal(v)-(+v.credit||0)):(+v.received||0);
+function dayStats(day){const vs=live('visits').filter(v=>String(v.date||'').slice(0,10)===day).sort((a,b)=>(a.updatedAt||0)-(b.updatedAt||0));let cash=0,onl=0,cred=0;const ps=new Set();
+  vs.forEach(v=>{const r=vRecv(v);if(v.payMode==='Online')onl+=r;else cash+=r;cred+=+v.credit||0;ps.add(v.patientId)});return{vs,cash,onl,cred,np:ps.size}}
+let tHide=null;
+function todayBar(){const e=$('#todayBar');if(!e)return;
+  if(!(nav.tshow&&Date.now()<nav.tshow)){e.innerHTML='<div data-act="todayShow" role="button" tabindex="0" style="display:inline-block;background:#eef3f2;border:1px solid #d5e3df;border-radius:8px;padding:3px 10px;margin:0 0 8px;cursor:pointer;font-size:12px;color:#5b6f6a">👁 Today ▸ tap to show</div>';return}
+  const d=dayStats(todayStr());
+  e.innerHTML=`<div style="background:#e8f3f0;border:1px solid #bfdcd5;border-radius:8px;padding:6px 10px;margin:0 0 8px;font-size:13px;line-height:1.35"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Today</b><span>${d.vs.length?d.np+' patient'+(d.np===1?'':'s')+' • '+d.vs.length+' visit'+(d.vs.length===1?'':'s'):'No visits yet'}</span><span><button class="btn alt xs" style="width:auto" data-act="dayBook">Details</button> <button class="btn alt xs" style="width:auto" data-act="todayHide">Hide</button></span></div>${d.vs.length?`<div>Received <b>${inr(d.cash+d.onl)}</b> (Cash ${inr(d.cash)} • Online ${inr(d.onl)})${d.cred>0?' • <span style="white-space:nowrap">Credit <b style="color:#b3261e">'+inr(d.cred)+'</b></span>':''}</div>`:''}</div>`;
+  clearTimeout(tHide);tHide=setTimeout(todayBar,Math.max(500,nav.tshow-Date.now()+50))}
+function dayBookBody(day){const d=dayStats(day);const b=$('#dbBody');if(!b)return;
+  b.innerHTML=(d.vs.length?`<div class="card"><b>${d.np} patient${d.np===1?'':'s'} • ${d.vs.length} visit${d.vs.length===1?'':'s'}</b><div>Received <b>${inr(d.cash+d.onl)}</b> — Cash ${inr(d.cash)} • Online ${inr(d.onl)}</div>${d.cred>0?'<div>Credit given <b style="color:#b3261e">'+inr(d.cred)+'</b></div>':''}</div>`:'<div class="card">No visits on this day.</div>')+
+   d.vs.map((v,i)=>{const p=DB.patients.get(v.patientId);return `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;padding:8px 10px"><div style="min-width:0"><b>${i+1}. ${esc(p?p.name:v.patientName||'?')}</b> <span class="mini">${p?pno(p.no):''}</span><div class="hint" style="margin:0">${esc(v.diagnosis||'—')}</div></div><div style="text-align:right;white-space:nowrap"><b>${inr(vRecv(v))}</b> <span class="mini">${esc(v.payMode||'')}</span>${+v.credit>0?'<div style="color:#b3261e;font-size:12px">Credit '+inr(v.credit)+'</div>':''}<div><button class="btn alt xs" data-act="dbOpen" data-id="${esc(v.patientId)}">Open</button></div></div></div>`}).join('')}
+function refreshPatients(){todayBar();if(nav.tab==='patients'&&$('#split')){runSearch();renderDetail()}else render();badge()}
 function renderDetail(){
   const box=$('#detail');if(!box)return;
   const p=nav.pid?DB.patients.get(nav.pid):null;
@@ -351,7 +392,7 @@ function renderDetail(){
   <button class="btn alt sm mobonly" data-act="back" style="margin-bottom:6px">← Back to search</button>
   <div class="card phd">
    <div class="phl1"><b class="pn">${esc(p.name)}</b><div class="ph2">${[p.age||p.sex?'<span>'+(p.age?esc(p.age)+' yrs':'')+(p.age&&p.sex?' / ':'')+esc(p.sex||'')+'</span>':'',p.place?'<span>📍 '+esc(p.place)+'</span>':'',p.mobile?'<span>📱 '+esc(p.mobile)+'</span>':'','<span class="pno">'+pno(p.no)+'</span>'].filter(Boolean).join('<i class="dot">•</i>')}</div><span class="sp"></span><div class="pha2"><button class="btn sm" data-act="newVisit" data-id="${esc(p.id)}">＋ New visit / follow-up</button><button class="btn alt sm" data-act="editPatient" data-id="${esc(p.id)}">Edit</button><button class="btn alt sm" data-act="mergePatient" data-id="${esc(p.id)}">Merge</button><button class="btn red sm" data-act="delPatient" data-id="${esc(p.id)}">Delete</button></div></div>
-   ${(due>0||p.notes||same.length||p.address||shipsOf(p.id).length)?`<div class="phl2">${due>0?`<span class="badge">Credit due ${inr(due)}</span>`:''}${p.notes?`<span class="mini" style="font-size:13px;color:#445">${esc(p.notes)}</span>`:''}${p.address?`<span class="mini" style="font-size:13px;color:#445;white-space:pre-line">📦 ${esc(p.address)}${p.pin?' - '+esc(p.pin):''}</span><button class="btn alt xs" data-act="copyAddr" data-id="${esc(p.id)}">Copy address</button>`:''}${(p.address||shipsOf(p.id).length)?`<button class="btn alt xs" data-act="showShips" data-id="${esc(p.id)}">🚚 Tracking IDs (${shipsOf(p.id).length})</button>`:''}${same.length?`<span class="mini">Same mobile: ${same.map(x=>`<a href="#" data-act="openPatient" data-id="${esc(x.id)}">${esc(x.name)}</a>`).join(', ')}</span>`:''}</div>`:''}
+   ${(due>0||p.notes||same.length||p.address||shipsOf(p.id).length)?`<div class="phl2">${due>0?`<span class="badge">Credit due ${inr(due)}</span>`:''}${p.notes?`<span class="mini" style="font-size:13px;color:#445">${esc(p.notes)}</span>`:''}${p.address?`<span class="mini" style="font-size:13px;color:#445;white-space:pre-line">📦 ${esc(p.address)}${p.pin?' - '+esc(p.pin):''}</span><button class="btn alt xs" data-act="copyAddr" data-id="${esc(p.id)}">Copy address</button>`:''}${(p.address||shipsOf(p.id).length)?`<button class="btn alt xs" data-act="showShips" data-id="${esc(p.id)}">🚚 Tracking IDs (${shipsOf(p.id).length})</button>${shipsOf(p.id).length?`<a class="btn xs" style="text-decoration:none" href="${trkUrl(shipsOf(p.id)[0].trackingId)}" target="_blank" rel="noopener" title="Open live tracking of the latest parcel">🔎 Track ${esc(shipsOf(p.id)[0].trackingId)}</a>`:''}`:''}${same.length?`<span class="mini">Same mobile: ${same.map(x=>`<a href="#" data-act="openPatient" data-id="${esc(x.id)}">${esc(x.name)}</a>`).join(', ')}</span>`:''}</div>`:''}
   </div>
   <div class="hhead"><div>Date</div><div>Diagnosis</div><div>Treatment</div><div>Liquid</div><div>Charges</div><div>Remarks</div><div></div></div>
   ${vs.length?vs.map((v,i)=>visitRow(v,vs[i+1],vs.length-i)).join(''):'<div class="card">No visits yet. Tap “＋ New visit”.</div>'}`;
@@ -377,7 +418,7 @@ function medHtml(cur,prev){
 function visitRow(v,prev,no){
   const lq=v.liquidMode==='Prescribed only'?0:(+v.liquidCharge||0);const oc=+v.otherCharge||0;const tot=(+v.medCharge||0)+(v.liquidMl?lq:0)+oc;const z=n=>n>0?inr(n):'<span class="mini">—</span>';
   const lr=liqRows(v.liquidMl,v.liquidNote);const liq=v.liquidMl?`${lr.map(r=>`<div>💧 <b>${esc(r.ml)} ml</b>${r.n?' '+esc(r.n):''}</div>`).join('')}${v.liquidMode==='Prescribed only'?'<span class="mini">Prescribed only</span>':inr(v.liquidCharge)}`:'<span class="mini">—</span>';
-  return `<div class="hrow"><div class="c-d"><b>${dmy(v.date)}</b> <span class="mini">Visit ${no}</span></div>
+  return `<div class="hrow"><div class="c-d"><b>${dmy2(v.date)}</b><div class="mini">Visit ${no}</div></div>
    <div class="c-g"><b>${esc(v.diagnosis)||'—'}</b><div class="mini">${esc(v.duration)}</div></div>
    <div class="c-t">${medHtml(v.treatment,prev?prev.treatment:undefined)}</div>
    <div class="c-l">${liq}</div>
@@ -385,6 +426,37 @@ function visitRow(v,prev,no){
    <div class="c-r">${esc(v.remarks)}</div>
    <div class="c-a"><button class="btn alt xs" data-act="editVisit" data-id="${esc(v.id)}" title="Edit">✎</button><div class="pr"><button class="btn alt xs" data-act="printRx" data-id="${esc(v.id)}" title="Print prescription">🖨</button>${(()=>{const n=live('prescriptions').filter(r=>r.visitId===v.id).length;return n?`<button class="xn" data-act="rxList" data-id="${esc(v.patientId)}" data-visit="${esc(v.id)}" title="Saved prescriptions">×${n}</button>`:''})()}</div><button class="btn red xs" data-act="delVisit" data-id="${esc(v.id)}">✕</button></div></div>`;
 }
+
+/* ============ reports ============ */
+const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const monLabel=m=>MN[+m.slice(5,7)-1]+' '+m.slice(0,4);
+function shiftMon(m,d){let y=+m.slice(0,4),k=+m.slice(5,7)-1+d;y+=Math.floor(k/12);k=((k%12)+12)%12;return y+'-'+pad2(k+1)}
+function monStats(mon,first){const vs=live('visits').filter(v=>String(v.date||'').startsWith(mon));let cash=0,onl=0,cred=0;const ps=new Set(),dz=new Map();
+  vs.forEach(v=>{const r=vRecv(v);if(v.payMode==='Online')onl+=r;else cash+=r;cred+=+v.credit||0;ps.add(v.patientId);const k=norm(v.diagnosis);if(k){const o=dz.get(k)||{n:0,t:v.diagnosis.trim()};o.n++;dz.set(k,o)}});
+  const exp=live('expenses').filter(e=>String(e.date||'').startsWith(mon)).reduce((a,e)=>a+(+e.amount||0),0);
+  let np=0;ps.forEach(id=>{if(first.get(id)&&first.get(id).startsWith(mon))np++});
+  return{vs,cash,onl,inc:cash+onl,cred,exp,profit:cash+onl-exp,pat:ps.size,np,dz:[...dz.values()].sort((a,b)=>b.n-a.n)}}
+function firstVisits(){const m=new Map();for(const v of live('visits')){const d=String(v.date||'').slice(0,10);if(!d)continue;const o=m.get(v.patientId);if(!o||d<o)m.set(v.patientId,d)}return m}
+function viewReports(){const mon=nav.rmonth;const first=firstVisits();const S=monStats(mon,first);
+  const trend=[];for(let i=0;i<6;i++){const m=shiftMon(mon,-i);trend.push([m,m===mon?S:monStats(m,first)])}
+  const out=live('visits').reduce((a,v)=>a+(+v.credit||0),0);const dz=S.dz.slice().sort((a,b)=>b.n-a.n||a.t.localeCompare(b.t)).slice(0,10);const mx=Math.max(1,...dz.map(x=>x.n));
+  const tile=(l,v,c)=>`<div style="flex:1 1 92px;min-width:92px;background:#f3f8f7;border-radius:8px;padding:4px 8px"><div style="font-size:11px;color:#5b6f6a">${l}</div><div style="font-size:16px;font-weight:800;color:${c||'inherit'}">${v}</div></div>`;
+  const G='#0f6b5c',R='#b3261e';
+  $('#view').innerHTML=`<style>.rp td,.rp th{padding:3px 6px;font-size:13px;white-space:nowrap}.rp th{text-align:right}.rp td{text-align:right!important}.rp th:first-child,.rp td:first-child{text-align:left!important}</style>
+  <div class="card" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 8px;margin-bottom:8px"><button class="btn alt xs" style="width:auto" data-act="repMon" data-d="-1">‹</button><b style="flex:1;text-align:center;min-width:110px">${monLabel(mon)}</b><button class="btn alt xs" style="width:auto" data-act="repMon" data-d="1">›</button><input type="month" id="rMon" value="${esc(mon)}" style="width:auto;padding:3px 6px"><button class="btn alt xs" style="width:auto" data-act="repCsv">CSV</button></div>
+  <div class="card" style="padding:8px;margin-bottom:8px"><div style="display:flex;gap:6px;flex-wrap:wrap">${tile('Income',inr(S.inc),G)}${tile('Expenses',inr(S.exp),R)}${tile('Profit',inr(S.profit),S.profit>=0?G:R)}${tile('Cash',inr(S.cash))}${tile('Online',inr(S.onl))}</div>
+   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${tile('Patients',S.pat)}${tile('Visits',S.vs.length)}${tile('New patients',S.np)}${tile('Credit given',inr(S.cred))}${tile('Credit due (all)',inr(out),out>0?R:'')}</div></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;align-items:start">
+  <div class="card" style="padding:8px"><b>Last 6 months</b><table class="ltab rp" style="width:100%;margin-top:4px"><tr><th>Month</th><th>Visits</th><th>Income</th><th>Expenses</th><th>Profit</th></tr>${trend.map(([m,x])=>`<tr${m===mon?' style="font-weight:700;background:#f3f8f7"':''}><td>${MN[+m.slice(5,7)-1].slice(0,3)} ${m.slice(2,4)}</td><td>${x.vs.length}</td><td>${inr(x.inc)}</td><td>${inr(x.exp)}</td><td style="color:${x.profit>=0?G:R}">${inr(x.profit)}</td></tr>`).join('')}</table></div>
+  <div class="card" style="padding:8px"><b>Common diseases</b>${dz.length?dz.map((x,i)=>`<div style="margin-top:3px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>${i+1}. ${esc(x.t)}</span><b>${x.n}</b></div><div style="height:4px;background:#e3eeeb;border-radius:3px"><div style="height:4px;width:${Math.round(x.n/mx*100)}%;background:${G};border-radius:3px"></div></div></div>`).join(''):'<div class="hint">No visits in this month.</div>'}</div>
+  </div>`;
+  $('#rMon').onchange=()=>{if($('#rMon').value){nav.rmonth=$('#rMon').value;viewReports()}}}
+function repCsv(){const mon=nav.rmonth;const S=monStats(mon,firstVisits());const o=[];const r=a=>o.push(a.map(csvCell).join(','));
+  r(['Report',monLabel(mon)]);r(['Income received',S.inc]);r(['Cash',S.cash]);r(['Online',S.onl]);r(['Expenses',S.exp]);r(['Profit',S.profit]);r(['Credit given',S.cred]);r(['Patients seen',S.pat]);r(['Visits',S.vs.length]);r(['New patients',S.np]);o.push('');
+  r(['Disease','Visits']);S.dz.forEach(x=>r([x.t,x.n]));o.push('');
+  r(['Date','Patient','Diagnosis','Payment','Received','Credit']);S.vs.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).forEach(v=>r([dmy(v.date),v.patientName,v.diagnosis,v.payMode,vRecv(v),v.credit||0]));o.push('');
+  r(['Expense date','Category','Amount','Note']);live('expenses').filter(e=>String(e.date||'').startsWith(mon)).sort((a,b)=>String(a.date).localeCompare(String(b.date))).forEach(e=>r([dmy(e.date),e.category,e.amount,e.note]));
+  download('OnkarClinic-report-'+mon+'.csv','\uFEFF'+o.join('\r\n'),'text/csv')}
 
 /* ============ patient form ============ */
 function patientForm(id,pre){
@@ -398,6 +470,7 @@ function patientForm(id,pre){
    <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:600"><input type="checkbox" id="pCour" style="width:auto" ${p.address?'checked':''}> 📦 Send medicine by courier (add address)</label>
    <div id="pAddrBox" ${p.address?'':'hidden'}><label>Full address</label><textarea id="pAddr" rows="3" placeholder="House no, street, area, city, state">${esc(p.address)}</textarea>
    <label>PIN code</label><input id="pPin" value="${esc(p.pin)}" inputmode="numeric" maxlength="6" style="max-width:140px"></div>
+   <div id="dupBox"></div>
    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn" data-act="savePatient" data-id="${id||''}" data-visit="0">Save</button>
    ${id?'':'<button class="btn alt" data-act="savePatient" data-id="" data-visit="1">Save & add visit</button>'}
    <button class="btn red" data-act="closeModal">Cancel</button></div>`);
@@ -405,8 +478,17 @@ function patientForm(id,pre){
   $('#pMob').oninput=chk;chk();
   $('#pCour').onchange=()=>{$('#pAddrBox').hidden=!$('#pCour').checked;if($('#pCour').checked)$('#pAddr').focus()};
 }
-function savePatient(id,withVisit){
+function dupCandidates(name,mob){const m=digits(mob),nm=name.replace(/\s+/g,' ').trim();const f0=nm.split(' ')[0];const out=[];
+  for(const p of live('patients')){const pn=(p.name||'').toUpperCase().replace(/\s+/g,' ').trim();const pm=digits(p.mobile);let sc=0;
+    if(pn===nm)sc=2;else if(m.length>=5&&pm===m&&(pn.startsWith(f0)||nm.startsWith(pn.split(' ')[0])))sc=1;
+    if(!sc)continue;if(sc===2&&m.length>=5&&pm.length>=5&&pm!==m)continue;out.push(p)}
+  return out}
+function showDup(list,withVisit){const box=$('#dupBox');if(!box)return;
+  box.innerHTML=`<div style="background:#fff4d6;border:1px solid #e6c55c;border-radius:8px;padding:8px 10px;margin-top:10px"><b>⚠ Already in your records?</b>${list.slice(0,4).map(p=>{const vs=visitsOf(p.id);return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap"><div style="min-width:0"><b>${esc(p.name)}</b> <span class="pno">${pno(p.no)}</span><div class="hint" style="margin:0">${[p.age?esc(p.age)+' yrs':'',esc(p.sex||''),p.place?esc(p.place):'',p.mobile?esc(p.mobile):'',vs.length+' visit'+(vs.length===1?'':'s')+(vs[0]?', last '+dmy2(vs[0].date):'')].filter(Boolean).join(' • ')}</div></div><button class="btn sm" style="width:auto" data-act="dupOpen" data-id="${esc(p.id)}" data-visit="${withVisit?1:0}">${withVisit?'Open & add visit':'Open this patient'}</button></div>`}).join('')}<div style="margin-top:8px"><button class="btn alt sm" style="width:auto" data-act="savePatient" data-id="" data-visit="${withVisit?1:0}" data-force="1">No, this is a different person — save as new</button></div></div>`;
+  box.scrollIntoView({block:'center'})}
+function savePatient(id,withVisit,force){
   const name=$('#pName').value.trim().replace(/\s+/g,' ').toUpperCase();if(!name){toast('Please enter the name');return}
+  if(!id&&!force){const d=dupCandidates(name,$('#pMob').value);if(d.length){showDup(d,withVisit);return}}
   let p=id?DB.patients.get(id):{id:uid('P'),sr:0,no:maxNo()+1,createdAt:Date.now(),deleted:false};
   const nameChanged=id&&(p.name!==name||p.mobile!==$('#pMob').value.trim());
   Object.assign(p,{name,age:$('#pAge').value.trim(),sex:$('#pSex').value,place:$('#pPlace').value.trim(),mobile:$('#pMob').value.trim(),notes:$('#pNote').value.trim(),address:$('#pCour').checked?$('#pAddr').value.trim():'',pin:$('#pCour').checked?$('#pPin').value.trim():''});
@@ -540,8 +622,8 @@ function viewSettings(){
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn alt sm" data-act="uploadAll">Upload everything again</button><button class="btn alt sm" data-act="downloadAll">Download everything again</button></div><div class="hint" style="margin-top:10px">Patient numbers (OC-xxxxx) different on phone and laptop? Open this on the device whose numbers are right and tap:</div><button class="btn sm" style="margin-top:4px" data-act="masterNumbers">Use this device’s patient numbers everywhere</button></details></div>
   <div class="card"><b>Import old data (Google Sheet → CSV)</b><div class="hint">In Google Sheets: File → Download → Comma-separated values (.csv). Then choose that file here. Safe to repeat — it will not create duplicates.</div>
    <input type="file" id="impFile" accept=".csv,.txt,text/csv" style="margin-top:8px"></div>
-  <div class="card"><b>Saved medicine combinations</b><div class="hint">Created by the tick box at the end of the visit form.</div><button class="btn alt sm" style="margin-top:8px" data-act="showFormulas">View / delete (${live('formulas').length})</button></div>
-  <div class="card"><b>Backup</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn alt sm" data-act="expJson">Download full backup</button><button class="btn alt sm" data-act="expCsv">Download visits as CSV</button></div>
+  <div class="card"><b>Saved medicine combinations</b><div class="hint">Created by the tick box at the end of the visit form.</div><button class="btn alt sm" style="margin-top:8px" data-act="showFormulas">View / edit / delete (${live('formulas').length})</button></div>
+  <div class="card"><b>Backup</b><div class="hint">${meta.lastBackup?'Last backup: '+new Date(meta.lastBackup).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'No backup taken yet on this device.'}${meta.url?' Saved automatically once a day inside your Google Sheet (tab “backups”, last 14 days kept).':' Set up sync above to get automatic daily backups in your Google Sheet.'}</div>${meta.driveErr?'<div class="hint" style="color:#b3261e">Backup problem: '+esc(meta.driveErr)+'</div>':''}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${meta.url?'<button class="btn sm" style="width:auto" data-act="bkNow">Backup now (Google Sheet)</button><button class="btn alt sm" style="width:auto" data-act="sheetRestore">Restore from Sheet backup</button>':''}<button class="btn alt sm" data-act="expJson">Download backup file</button><button class="btn alt sm" data-act="expCsv">Download visits as CSV</button><button class="btn alt sm" data-act="showDeleted">Recently deleted (${delList().length})</button></div>
    <label>Restore from backup file</label><input type="file" id="resFile" accept=".json,application/json"></div>
   <div class="card"><b>Prescription letter header</b><div class="hint">Shown on the printed letter (saved to your Google Sheet, so it is the same on every device). The “Onkar Clinic” logo is built in.</div>
    <label>Doctor name</label><input id="rxDoc" value="${esc(hdrNow().doc)}">
@@ -554,7 +636,7 @@ function viewSettings(){
    ${(()=>{const l=tpls();const cur=nav.tp==='new'?null:(l.find(x=>x.id===nav.tp)||l[0]);return `<label>Template</label><select id="tpSel" data-act-change="tplPick">${l.map(x=>`<option value="${esc(x.id)}" ${cur&&cur.id===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="new" ${cur?'':'selected'}>＋ New template…</option></select>
    <label>Name</label><input id="tpName" value="${esc(cur?cur.name:'')}" placeholder="e.g. Medical rest letter"><label>Text</label><textarea id="tpText" rows="8">${esc(cur?cur.text:'')}</textarea>
    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" data-act="tplSave">Save template</button>${cur?'<button class="btn red sm" data-act="tplDel">Delete</button>':''}</div>`})()}</div>
-  <div class="card"><b>PIN lock</b><div class="hint">${meta.pin?'PIN is ON for this device.':'No PIN set on this device.'}</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn alt sm" data-act="setPin">${meta.pin?'Change PIN':'Set PIN'}</button>${meta.pin?'<button class="btn red sm" data-act="offPin">Remove PIN</button>':''}</div></div>
+  <div class="card"><b>PIN lock</b><div class="hint">${meta.pin?'PIN is ON for this device.':'No PIN set on this device.'}</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn alt sm" data-act="setPin">${meta.pin?'Change PIN':'Set PIN'}</button>${meta.pin?'<button class="btn red sm" data-act="offPin">Remove PIN</button>':''}</div>${meta.pin?`<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600"><input type="checkbox" style="width:auto" data-act="togPriv" ${privOn()?'checked':''}> Ask PIN before showing Day book and Reports</label><div class="hint">Money figures stay hidden from patients. After you enter the PIN they stay open for 2 minutes.</div>`:'<div class="hint">Set a PIN to also hide the Day book and Reports from patients.</div>'}</div>
   </div><div class="mini" style="text-align:center;margin:10px 0">Onkar Clinic • ${live('patients').length} patients • ${live('visits').length} visits</div>`;
   if($('#tpSel')){nav.tp=nav.tp==='new'?'new':($('#tpSel').value);$('#tpSel').onchange=()=>{nav.tp=$('#tpSel').value;viewSettings()}}
   $('#impFile').onchange=e=>{const f=e.target.files[0];if(f){const r=new FileReader();r.onload=()=>importDialog(String(r.result));r.readAsText(f)}};
@@ -596,7 +678,7 @@ async function sync(){
       sentN+=chunk.length;if(total>600){prog=' '+Math.min(sentN,total)+'/'+total;setPill()}
       if(dirty.length<=600)break;
     }
-    meta.lastSync=Date.now();metaSave();prog='';assignNumbers();
+    meta.lastSync=Date.now();metaSave();prog='';assignNumbers();setTimeout(maybeDriveBackup,500);
   }catch(e){syncErr=(e&&e.name==='AbortError')?'Timed out — will retry.':String(e&&e.message||e)}
   finally{syncing=false;prog='';setPill();if(got)afterSyncRefresh();if(nav.tab==='settings'&&!modalOpen())viewSettings()}
 }
@@ -753,7 +835,21 @@ window.addEventListener('afterprint',()=>{const a=$('#printArea');if(a)a.innerHT
 
 /* ============ backup / restore ============ */
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
-function expJson(){const o={app:'onkar-clinic',at:Date.now()};T.forEach(t=>o[t]=[...DB[t].values()].map(r=>pick(t,r)));download('OnkarClinic-backup-'+todayStr()+'.json',JSON.stringify(o),'application/json')}
+function buildBackup(){const o={app:'onkar-clinic',at:Date.now()};T.forEach(t=>o[t]=[...DB[t].values()].map(r=>pick(t,r)));return o}
+let bking=false;
+async function driveBackup(manual){
+  if(bking)return;if(!meta.url||!meta.key){if(manual)toast('Set up Google Sheet sync first (Settings)');return}
+  if(!navigator.onLine){if(manual)toast('You are offline');return}
+  bking=true;if(manual)toast('Saving backup to your Google Sheet…');
+  try{const r=await post({key:meta.key,action:'backup',data:JSON.stringify(buildBackup())});
+    if(!r.ok)throw new Error(r.error||'Server error');
+    if(!r.backup)throw new Error('Google Sheet script is old. Paste the new script and deploy a new version.');
+    meta.lastBackup=Date.now();meta.bkSnooze=0;meta.driveDay=todayStr();meta.driveErr='';meta.driveFile=r.file;metaSave();
+    if(manual)toast('Backup saved in your Google Sheet ✓')}
+  catch(e){meta.driveErr=String(e&&e.message||e);meta.driveTry=Date.now();metaSave();if(manual)toast('Backup failed — see Settings')}
+  finally{bking=false;render()}}
+function maybeDriveBackup(){if(!meta.url||!meta.key||!DB.patients.size)return;if(meta.driveDay===todayStr())return;if(meta.driveTry&&Date.now()-meta.driveTry<36e5)return;driveBackup(false)}
+function expJson(){meta.lastBackup=Date.now();meta.bkSnooze=0;metaSave();const o=buildBackup();download('OnkarClinic-backup-'+todayStr()+'.json',JSON.stringify(o),'application/json');toast('Backup downloaded ✓');render()}
 function csvCell(x){x=String(x==null?'':x);return /[",\n\r]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}
 function expCsv(){const h=['Sr. No.','Date','Patient Name','Mobile','Age','Place','Diagnose','Treatment','Duration','Medicine Charges','Others Charges','Liquid ml','Liquid details','Liquid mode','Liquid Charges','Payment Cash/Online','Received','Credit','Remarks'];
   const vs=live('visits').sort((a,b)=>a.sr-b.sr);const out=[h.join(',')];
@@ -773,6 +869,7 @@ function pinKey(k){
   if(pinBuf.length<4)return;
   const h=hash('oc:'+pinBuf);
   if(pinMode==='unlock'){if(h===meta.pin){$('#lock').style.display='none';pinMode=null}else{pinBuf='';$('#ldots').textContent='';$('#lmsg').textContent='Wrong PIN, try again'}}
+  else if(pinMode==='priv'){if(h===meta.pin){privUntil=Date.now()+12e4;$('#lock').style.display='none';pinMode=null;const fn=privFn;privFn=null;if(fn)fn()}else{pinBuf='';$('#ldots').textContent='';$('#lmsg').textContent='Wrong PIN, try again'}}
   else if(pinMode==='new'){pinTmp=h;pinMode='confirm';pinUI('','Enter the same PIN again')}
   else if(pinMode==='confirm'){if(h===pinTmp){meta.pin=h;metaSave();$('#lock').style.display='none';pinMode=null;toast('PIN set ✓');if(nav.tab==='settings')viewSettings()}else{pinMode='new';pinUI('PINs did not match — start again','Choose a 4-digit PIN')}}
 }
@@ -783,11 +880,12 @@ const A={
  openPatient(el){if(nav.tab!=='patients'){nav.tab='patients';nav.pid=el.dataset.id;render()}else showPatient(el.dataset.id)},
  newPatient(){const n=nav.q[0].trim(),m=digits(nav.q[1]);patientForm(null,{name:n,mobile:m})},
  editPatient(el){patientForm(el.dataset.id)},
- savePatient(el){savePatient(el.dataset.id||null,el.dataset.visit==='1')},
+ savePatient(el){savePatient(el.dataset.id||null,el.dataset.visit==='1',el.dataset.force==='1')},
+ dupOpen(el){const id=el.dataset.id;closeModal();nav.tab='patients';nav.pid=id;render();if(el.dataset.visit==='1')visitForm(id)},
  closeModal(){closeModal()},
  newVisit(el){visitForm(el.dataset.id)},
  editVisit(el){const v=DB.visits.get(el.dataset.id);visitForm(v.patientId,v.id)},
- delVisit(el){if(!ask('Delete this visit?'))return;const v=DB.visits.get(el.dataset.id);v.deleted=true;save('visits',v);refreshPatients()},
+ delVisit(el){if(!ask('Delete this visit?'))return;const v=DB.visits.get(el.dataset.id);v.deleted=true;save('visits',v);refreshPatients();toastUndo('Visit deleted.',()=>{undelRec('visits',v.id);refreshPatients()})},
  saveVisit(){saveVisit()},
  printRx(el){const v=DB.visits.get(el.dataset.id);const p=DB.patients.get(v.patientId)||{};
   window.__rxEd={title:false,cert:false};
@@ -824,7 +922,7 @@ const A={
  tplDel(){const l=tpls();const t=l.find(x=>x.id===nav.tp);if(!t||!ask('Delete template “'+t.name+'”?'))return;saveCfg({tpls:l.filter(x=>x.id!==t.id)});nav.tp=null;viewSettings();toast('Deleted')},
  useFormula(el){const f=DB.formulas.get(el.dataset.id);const t=$('#fTr');if(t.value.trim()&&!ask('Replace the medicines already typed?'))return;t.value=f.treatment;t.focus()},
  addFormulaLine(el){const f=DB.formulas.get(el.dataset.id);const l=fmLines(f)[+el.dataset.i];if(!l)return;const t=$('#fTr');t.value=(t.value.trim()?t.value.replace(/\s+$/,'')+'\n':'')+l;t.focus()},
- delPatient(el){const p=DB.patients.get(el.dataset.id);if(!ask('Delete '+p.name+' and all visits? This cannot be undone.'))return;saveMany('visits',visitsOf(p.id).map(v=>Object.assign(v,{deleted:true})));p.deleted=true;save('patients',p);nav.pid=null;render();toast('Deleted')},
+ delPatient(el){const p=DB.patients.get(el.dataset.id);if(!ask('Delete '+p.name+' and all visits? You can undo it from Settings → Recently deleted.'))return;saveMany('visits',visitsOf(p.id).map(v=>Object.assign(v,{deleted:true})));p.deleted=true;save('patients',p);nav.pid=null;render();toastUndo('Deleted '+p.name+'.',()=>{undelRec('patients',p.id);nav.pid=p.id;render()})},
  mergePatient(el){mergeDialog(el.dataset.id)},
  doMerge(el){const from=DB.patients.get(el.dataset.from),to=DB.patients.get(el.dataset.id);if(!ask('Move all visits of '+from.name+' into '+to.name+'?'))return;saveMany('visits',visitsOf(from.id).map(v=>Object.assign(v,{patientId:to.id,patientName:to.name,mobile:to.mobile})));saveMany('prescriptions',rxOf(from.id).map(r=>Object.assign(r,{patientId:to.id})));from.deleted=true;save('patients',from);closeModal();nav.pid=to.id;render();toast('Merged ✓')},
  addNeed(){const m=$('#nm').value.trim();if(!m){toast('Type the medicine name');return}save('needs',{id:uid('N'),medicine:m,note:$('#nn').value.trim(),done:false,createdAt:Date.now(),doneAt:0,deleted:false});viewNeeds();badge();toast('Added to buy list ✓')},
@@ -844,7 +942,7 @@ const A={
   openModal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><h2 style="margin:0">🚚 Courier tracking — ${esc(p.name)}</h2><button class="btn red sm" style="width:auto" data-act="closeModal">✕ Close</button></div>
    <div class="card"><div class="row3"><div><label>Date sent</label><input id="shDate" type="date" value="${todayStr()}"></div><div><label>Courier</label><input id="shCour" list="shCl" autocomplete="off" placeholder="e.g. DTDC"><datalist id="shCl">${cs.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div><div><label>Tracking ID</label><input id="shTrk" autocomplete="off"></div></div>
    <label>Note (optional)</label><input id="shNote" placeholder="e.g. 1 month medicines"><button class="btn" style="margin-top:8px" data-act="saveShip" data-id="${esc(pid)}">Save tracking ID</button></div>
-   ${L.length?`<table class="ltab"><tr><th>Date</th><th>Courier</th><th>Tracking ID</th><th>Note</th><th></th></tr>${L.map(x=>`<tr><td style="white-space:nowrap">${dmy(x.date)}</td><td>${esc(x.courier||'')}</td><td><b>${esc(x.trackingId)}</b></td><td class="mini">${esc(x.note||'')}</td><td class="act"><button class="btn alt xs" data-act="copyTrk" data-id="${esc(x.id)}">Copy</button><button class="btn red xs" data-act="delShip" data-id="${esc(x.id)}" data-pid="${esc(pid)}">✕</button></td></tr>`).join('')}</table>`:'<div class="card mini">No tracking IDs saved yet.</div>'}`)},
+   ${L.length?`<table class="ltab"><tr><th>Date</th><th>Courier</th><th>Tracking ID</th><th>Note</th><th></th></tr>${L.map(x=>`<tr><td style="white-space:nowrap">${dmy(x.date)}</td><td>${esc(x.courier||'')}</td><td><a href="${trkUrl(x.trackingId)}" target="_blank" rel="noopener" title="Track this parcel" style="font-weight:700;color:#0f766e">${esc(x.trackingId)} ↗</a></td><td class="mini">${esc(x.note||'')}</td><td class="act"><button class="btn alt xs" data-act="copyTrk" data-id="${esc(x.id)}">Copy</button><button class="btn red xs" data-act="delShip" data-id="${esc(x.id)}" data-pid="${esc(pid)}">✕</button></td></tr>`).join('')}</table>`:'<div class="card mini">No tracking IDs saved yet.</div>'}`)},
  saveShip(el){const pid=el.dataset.id;const t=$('#shTrk').value.trim();if(!t){toast('Enter the tracking ID');return}
   save('shipments',{id:uid('S'),patientId:pid,date:$('#shDate').value||todayStr(),courier:$('#shCour').value.trim(),trackingId:t,note:$('#shNote').value.trim(),deleted:false});toast('Saved ✓');A.showShips(pid);if(nav.tab==='patients')render()},
  delShip(el){if(!ask('Delete this tracking ID?'))return;const x=DB.shipments.get(el.dataset.id);if(!x)return;x.deleted=true;save('shipments',x);A.showShips(el.dataset.pid);if(nav.tab==='patients')render()},
@@ -870,7 +968,34 @@ const A={
  expJson(){expJson()},expCsv(){expCsv()},
  setPin(){pinMode='new';pinUI('','Choose a 4-digit PIN');$('#lpad').lastChild.style.visibility='visible'},
  offPin(){if(!ask('Remove the PIN lock?'))return;delete meta.pin;metaSave();viewSettings()},
- showFormulas(){const fs=live('formulas').sort((a,b)=>a.diagnosis.localeCompare(b.diagnosis));openModal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><h2 style="margin:0">Saved medicine combinations</h2><button class="btn red sm" style="width:auto" data-act="closeModal">✕ Close</button></div>${fs.map(f=>`<div class="card"><b>${esc(f.diagnosis)}</b><div class="med" style="white-space:pre-line">${esc(f.treatment)}</div><button class="btn red sm" data-act="delFormula" data-id="${esc(f.id)}">Delete</button></div>`).join('')||'<div class="card">None saved yet.</div>'}`)},
+ showFormulas(){const fs=live('formulas').sort((a,b)=>a.diagnosis.localeCompare(b.diagnosis));openModal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><h2 style="margin:0">Saved medicine combinations</h2><button class="btn red sm" style="width:auto" data-act="closeModal">✕ Close</button></div>${fs.map(f=>`<div class="card" id="fc-${esc(f.id)}"><b>${esc(f.diagnosis)}</b><div class="med" style="white-space:pre-line">${esc(f.treatment)}</div><div style="display:flex;gap:6px;margin-top:6px"><button class="btn sm" style="width:auto" data-act="editFormula" data-id="${esc(f.id)}">✎ Edit</button><button class="btn red sm" style="width:auto" data-act="delFormula" data-id="${esc(f.id)}">Delete</button></div></div>`).join('')||'<div class="card">None saved yet.</div>'}`)},
+ editFormula(el){const f=DB.formulas.get(el.dataset.id);const c=document.getElementById('fc-'+f.id);if(!c)return;
+  c.innerHTML=`<label>Disease</label><input class="fe-d" value="${esc(f.diagnosis)}"><label>Medicines</label><textarea class="fe-t" rows="5">${esc(f.treatment)}</textarea><div style="display:flex;gap:6px;margin-top:6px"><button class="btn sm" style="width:auto" data-act="saveFormula" data-id="${esc(f.id)}">Save</button><button class="btn alt sm" style="width:auto" data-act="showFormulas">Cancel</button></div>`;c.querySelector('.fe-t').focus()},
+ saveFormula(el){const f=DB.formulas.get(el.dataset.id);const c=document.getElementById('fc-'+f.id);const d=c.querySelector('.fe-d').value.trim().replace(/\s+/g,' ');const t=c.querySelector('.fe-t').value.replace(/\s+$/,'').trim();
+  if(!d){toast('Enter the disease name');return}if(!t){toast('Enter the medicines');return}
+  const k=norm(d);const dup=live('formulas').find(x=>x.id!==f.id&&(x.key||norm(x.diagnosis))===k);
+  if(dup){if(!ask('A combination for "'+dup.diagnosis+'" already exists. Replace it with this one?'))return;dup.deleted=true;save('formulas',dup)}
+  f.diagnosis=d;f.key=k;f.treatment=t;save('formulas',f);toast('Saved ✓');A.showFormulas()},
+ async sheetRestore(){if(!meta.url||!meta.key){toast('Set up sync first');return}
+  openModal('<h2>Restore from Sheet backup</h2><div class="hint">Loading…</div>');
+  try{const r=await post({key:meta.key,action:'listbackups'});if(!r.ok)throw new Error(r.error||'Server error');if(!r.days)throw new Error('Google Sheet script is old. Paste the new script and deploy a new version.');
+   openModal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><h2 style="margin:0">Restore from Sheet backup</h2><button class="btn red sm" style="width:auto" data-act="closeModal">✕ Close</button></div><div class="hint">Choose a day. All patients and visits go back to how they were at that backup (things added later stay).</div>${r.days.map(d=>`<div class="card" style="display:flex;justify-content:space-between;align-items:center"><b>${esc(d)}</b><button class="btn sm" style="width:auto" data-act="sheetRestoreDay" data-day="${esc(d)}">Restore this</button></div>`).join('')||'<div class="card">No backups yet.</div>'}`)}
+  catch(e){openModal('<div style="display:flex;justify-content:space-between"><h2 style="margin:0">Restore</h2><button class="btn red sm" style="width:auto" data-act="closeModal">✕ Close</button></div><div class="hint" style="color:#b3261e">'+esc(String(e&&e.message||e))+'</div>')}},
+ async sheetRestoreDay(el){const d=el.dataset.day;if(!ask('Restore the data to the backup of '+d+'?'))return;
+  try{const r=await post({key:meta.key,action:'getbackup',day:d});if(!r.ok)throw new Error(r.error||'Server error');closeModal();restore(r.data)}catch(e){toast('Restore failed: '+String(e&&e.message||e))}},
+ showDeleted(){const L=delList();const nm={patients:'Patient',visits:'Visit',expenses:'Expense',shipments:'Tracking ID'};
+  openModal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><h2 style="margin:0">Recently deleted</h2><button class="btn red sm" style="width:auto" data-act="closeModal">✕ Close</button></div><div class="hint">Deleted in the last ${DEL_DAYS} days. Restore brings it back with everything that was deleted with it.</div>${L.map(x=>`<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="min-width:0"><div class="hint" style="margin:0">${nm[x.t]} • deleted ${new Date(x.at).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div><b>${esc(x.title)}</b><div class="hint" style="margin:0">${esc(x.sub)}</div></div><button class="btn sm" style="width:auto" data-act="undelete" data-t="${x.t}" data-id="${esc(x.id)}">Restore</button></div>`).join('')||'<div class="card">Nothing deleted recently.</div>'}`)},
+ undelete(el){undelRec(el.dataset.t,el.dataset.id);toast('Restored ✓');A.showDeleted();render()},
+ todayShow(){nav.tshow=Date.now()+20000;todayBar()},
+ todayHide(){nav.tshow=0;todayBar()},
+ dayBook(){needPriv(()=>A.dayBook2())},
+ togPriv(){meta.privPin=privOn()?0:1;metaSave();viewSettings()},
+ dayBook2(){openModal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><h2 style="margin:0">Day book</h2><button class="btn red sm" style="width:auto" data-act="closeModal">✕ Close</button></div><input type="date" id="dbDate" value="${todayStr()}" style="max-width:180px"><div id="dbBody" style="margin-top:8px"></div>`);$('#dbDate').onchange=()=>dayBookBody($('#dbDate').value||todayStr());dayBookBody(todayStr())},
+ dbOpen(el){closeModal();nav.tab='patients';nav.pid=el.dataset.id;render()},
+ repMon(el){nav.rmonth=shiftMon(nav.rmonth,+el.dataset.d);viewReports()},
+ repCsv(){repCsv()},
+ bkNow(){if(meta.url&&meta.key)driveBackup(true);else A.expJson()},
+ bkLater(){meta.bkSnooze=Date.now()+864e5;metaSave();render()},
  delFormula(el){if(!ask('Delete this saved combination?'))return;const f=DB.formulas.get(el.dataset.id);f.deleted=true;save('formulas',f);A.showFormulas()}
 };
 document.addEventListener('click',e=>{
@@ -879,7 +1004,7 @@ document.addEventListener('click',e=>{
   const tb=e.target.closest('#tabs button');if(tb){go(tb.dataset.tab)}
 });
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){lastHidden=Date.now()}
+  if(document.hidden){lastHidden=Date.now();privUntil=0}
   else{if(meta.pin&&lastHidden&&Date.now()-lastHidden>5*60*1000)showLock();sync()}
 });
 window.addEventListener('online',()=>{setPill();sync()});window.addEventListener('offline',setPill);

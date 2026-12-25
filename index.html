@@ -233,6 +233,14 @@ const dmy2=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(s||'');return m?m[3]+'/'+m[
 const dmy=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(s||'');return m?m[3]+'-'+m[2]+'-'+m[1]:(s||'—')};
 const inr=n=>'₹'+(Math.round((+n||0)*100)/100).toLocaleString('en-IN');
 const trkUrl=id=>'https://t.17track.net/en#nums='+encodeURIComponent(String(id||'').trim());
+const TRK={dtdc:{name:'DTDC',url:'https://www.dtdc.com/track-your-shipment/'},post:{name:'India Post',url:'https://www.indiapost.gov.in/'}};
+function carrierOf(x){const c=norm(x.courier),id=String(x.trackingId||'').replace(/\s+/g,'').toUpperCase();
+  if(/dtdc/.test(c))return'dtdc';if(/india\s*post|speed|registered|post/.test(c))return'post';
+  if(/^[A-Z]{2}\d{9}IN$/.test(id))return'post';
+  if(/^[A-Z]\d{7,9}$/.test(id)||/^\d[A-Z]\d{8,10}$/.test(id))return'dtdc';
+  return'other'}
+const trkLabel=x=>carrierOf(x)==='other'?(String(x.courier||'').trim()||'17TRACK'):TRK[carrierOf(x)].name;
+const trkName=x=>(TRK[carrierOf(x)]||{name:'17TRACK'}).name;
 const shipsOf=pid=>live('shipments').filter(x=>x.patientId===pid).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updatedAt||0)-(a.updatedAt||0));
 const norm=s=>String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim();
 const digits=s=>String(s==null?'':s).replace(/\D/g,'');
@@ -392,7 +400,7 @@ function renderDetail(){
   <button class="btn alt sm mobonly" data-act="back" style="margin-bottom:6px">← Back to search</button>
   <div class="card phd">
    <div class="phl1"><b class="pn">${esc(p.name)}</b><div class="ph2">${[p.age||p.sex?'<span>'+(p.age?esc(p.age)+' yrs':'')+(p.age&&p.sex?' / ':'')+esc(p.sex||'')+'</span>':'',p.place?'<span>📍 '+esc(p.place)+'</span>':'',p.mobile?'<span>📱 '+esc(p.mobile)+'</span>':'','<span class="pno">'+pno(p.no)+'</span>'].filter(Boolean).join('<i class="dot">•</i>')}</div><span class="sp"></span><div class="pha2"><button class="btn sm" data-act="newVisit" data-id="${esc(p.id)}">＋ New visit / follow-up</button><button class="btn alt sm" data-act="editPatient" data-id="${esc(p.id)}">Edit</button><button class="btn alt sm" data-act="mergePatient" data-id="${esc(p.id)}">Merge</button><button class="btn red sm" data-act="delPatient" data-id="${esc(p.id)}">Delete</button></div></div>
-   ${(due>0||p.notes||same.length||p.address||shipsOf(p.id).length)?`<div class="phl2">${due>0?`<span class="badge">Credit due ${inr(due)}</span>`:''}${p.notes?`<span class="mini" style="font-size:13px;color:#445">${esc(p.notes)}</span>`:''}${p.address?`<span class="mini" style="font-size:13px;color:#445;white-space:pre-line">📦 ${esc(p.address)}${p.pin?' - '+esc(p.pin):''}</span><button class="btn alt xs" data-act="copyAddr" data-id="${esc(p.id)}">Copy address</button>`:''}${(p.address||shipsOf(p.id).length)?`<button class="btn alt xs" data-act="showShips" data-id="${esc(p.id)}">🚚 Tracking IDs (${shipsOf(p.id).length})</button>${shipsOf(p.id).length?`<a class="btn xs" style="text-decoration:none" href="${trkUrl(shipsOf(p.id)[0].trackingId)}" target="_blank" rel="noopener" title="Open live tracking of the latest parcel">🔎 Track ${esc(shipsOf(p.id)[0].trackingId)}</a>`:''}`:''}${same.length?`<span class="mini">Same mobile: ${same.map(x=>`<a href="#" data-act="openPatient" data-id="${esc(x.id)}">${esc(x.name)}</a>`).join(', ')}</span>`:''}</div>`:''}
+   ${(due>0||p.notes||same.length||p.address||shipsOf(p.id).length)?`<div class="phl2">${due>0?`<span class="badge">Credit due ${inr(due)}</span>`:''}${p.notes?`<span class="mini" style="font-size:13px;color:#445">${esc(p.notes)}</span>`:''}${p.address?`<span class="mini" style="font-size:13px;color:#445;white-space:pre-line">📦 ${esc(p.address)}${p.pin?' - '+esc(p.pin):''}</span><button class="btn alt xs" data-act="copyAddr" data-id="${esc(p.id)}">Copy address</button>`:''}${(p.address||shipsOf(p.id).length)?`<button class="btn alt xs" data-act="showShips" data-id="${esc(p.id)}">🚚 Tracking IDs (${shipsOf(p.id).length})</button>`:''}${same.length?`<span class="mini">Same mobile: ${same.map(x=>`<a href="#" data-act="openPatient" data-id="${esc(x.id)}">${esc(x.name)}</a>`).join(', ')}</span>`:''}</div>`:''}
   </div>
   <div class="hhead"><div>Date</div><div>Diagnosis</div><div>Treatment</div><div>Liquid</div><div>Charges</div><div>Remarks</div><div></div></div>
   ${vs.length?vs.map((v,i)=>visitRow(v,vs[i+1],vs.length-i)).join(''):'<div class="card">No visits yet. Tap “＋ New visit”.</div>'}`;
@@ -764,7 +772,19 @@ const hdrNow=()=>Object.assign({},DEFAULT_RX,cfg().hdr||meta.rx||{});
 function tpls(){const t=cfg().tpls;return t&&t.length?t:[{id:'default',name:'Shipping / customs letter',text:DEFAULT_TPL}]}
 function autoTitle(p){const a=parseInt(p.age,10)||99;if(p.sex==='Male')return a<18?'Master':'Mr.';if(p.sex==='Female')return a<18?'Miss':'Mrs.';return''}
 const QTY=/^\s*(\d+(?:\.\d+)?)(?:\s*(tablets?|tabs?|doses?|drops?|ml|bottles?|pills?|globules?|powders?|sachets?|capsules?|caps?|days?|weeks?))?/i;
-function splitGroups(t){
+const QU='tablets?|tabs?|doses?|pills?|capsules?|caps?|globules?|powders?|sachets?|drops?';
+// "Aloe200 14 Tabs" or "Aloe200 Tabs 14" -> "Aloe200 -14 Tabs": the quantity belongs to the medicines written before it on that line
+function normQty(t){const A=new RegExp('(^|[\\s,;])(\\d+(?:\\.\\d+)?)\\s*('+QU+')\\b','gi'),B=new RegExp('(^|[\\s,;])(tablets?|tabs?|doses?)\\s*[:=]?\\s*(\\d+(?:\\.\\d+)?)\\b(?!\\s*(?:'+QU+'))','gi');
+  return String(t||'').split(/\r?\n/).map(line=>line
+    .replace(A,(m,p,n,u,off)=>/-\s*$/.test(line.slice(0,off+p.length))?m:p+'-'+n+' '+u)
+    .replace(B,(m,p,u,n,off)=>/-\s*$/.test(line.slice(0,off+p.length))?m:p+'-'+n+' '+u)).join('\n')}
+// When quantities are typed as "<n> Tabs/Dose" the line is the unit: every line becomes its own group
+function splitGroups(t){const raw=String(t||''),n=normQty(raw);
+  if(n!==raw&&n.indexOf('\n')>=0){const out=[];let any=false;
+    n.split('\n').forEach(l=>{if(!l.trim())return;const g=splitGroupsRaw(l);if(g){any=true;out.push(...g)}else{const m=splitMeds(l.replace(/^[\s,;|]+/,''));if(m.length)out.push({meds:m,q:''})}});
+    return any?out:null}
+  return splitGroupsRaw(n)}
+function splitGroupsRaw(t){
   const s=String(t||'');const out=[];let cur='',dp=0,found=false;
   for(let i=0;i<s.length;i++){const ch=s[i];
     if(ch==='('||ch==='[')dp++;else if(ch===')'||ch===']')dp=Math.max(0,dp-1);
@@ -877,7 +897,7 @@ function pinKey(k){
 /* ============ actions ============ */
 const A={
  back(){showPatient(null)},
- openPatient(el){if(nav.tab!=='patients'){nav.tab='patients';nav.pid=el.dataset.id;render()}else showPatient(el.dataset.id)},
+ openPatient(el){nav.q=['','',''];['#qn','#qm','#qd'].forEach(k=>{const e=$(k);if(e)e.value=''});if(nav.tab!=='patients'){nav.tab='patients';nav.pid=el.dataset.id;render()}else{showPatient(el.dataset.id);runSearch()}},
  newPatient(){const n=nav.q[0].trim(),m=digits(nav.q[1]);patientForm(null,{name:n,mobile:m})},
  editPatient(el){patientForm(el.dataset.id)},
  savePatient(el){savePatient(el.dataset.id||null,el.dataset.visit==='1',el.dataset.force==='1')},
@@ -942,10 +962,14 @@ const A={
   openModal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><h2 style="margin:0">🚚 Courier tracking — ${esc(p.name)}</h2><button class="btn red sm" style="width:auto" data-act="closeModal">✕ Close</button></div>
    <div class="card"><div class="row3"><div><label>Date sent</label><input id="shDate" type="date" value="${todayStr()}"></div><div><label>Courier</label><input id="shCour" list="shCl" autocomplete="off" placeholder="e.g. DTDC"><datalist id="shCl">${cs.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div><div><label>Tracking ID</label><input id="shTrk" autocomplete="off"></div></div>
    <label>Note (optional)</label><input id="shNote" placeholder="e.g. 1 month medicines"><button class="btn" style="margin-top:8px" data-act="saveShip" data-id="${esc(pid)}">Save tracking ID</button></div>
-   ${L.length?`<table class="ltab"><tr><th>Date</th><th>Courier</th><th>Tracking ID</th><th>Note</th><th></th></tr>${L.map(x=>`<tr><td style="white-space:nowrap">${dmy(x.date)}</td><td>${esc(x.courier||'')}</td><td><a href="${trkUrl(x.trackingId)}" target="_blank" rel="noopener" title="Track this parcel" style="font-weight:700;color:#0f766e">${esc(x.trackingId)} ↗</a></td><td class="mini">${esc(x.note||'')}</td><td class="act"><button class="btn alt xs" data-act="copyTrk" data-id="${esc(x.id)}">Copy</button><button class="btn red xs" data-act="delShip" data-id="${esc(x.id)}" data-pid="${esc(pid)}">✕</button></td></tr>`).join('')}</table>`:'<div class="card mini">No tracking IDs saved yet.</div>'}`)},
+   ${L.length?`<table class="ltab"><tr><th>Date</th><th>Tracking ID</th><th>Note</th><th></th></tr>${L.map(x=>`<tr><td style="white-space:nowrap">${dmy(x.date)}</td><td><b>${esc(x.trackingId)}</b></td><td class="mini">${esc(x.note||'')}</td><td class="act"><button class="btn xs" style="width:auto" data-act="trackShip" data-id="${esc(x.id)}" title="Opens the official ${esc(trkLabel(x))} tracking page in a new window">Track</button><button class="btn alt xs" data-act="copyTrk" data-id="${esc(x.id)}">Copy</button><button class="btn red xs" data-act="delShip" data-id="${esc(x.id)}" data-pid="${esc(pid)}">✕</button></td></tr>`).join('')}</table>`:'<div class="card mini">No tracking IDs saved yet.</div>'}`)},
  saveShip(el){const pid=el.dataset.id;const t=$('#shTrk').value.trim();if(!t){toast('Enter the tracking ID');return}
-  save('shipments',{id:uid('S'),patientId:pid,date:$('#shDate').value||todayStr(),courier:$('#shCour').value.trim(),trackingId:t,note:$('#shNote').value.trim(),deleted:false});toast('Saved ✓');A.showShips(pid);if(nav.tab==='patients')render()},
+  save('shipments',{id:uid('S'),patientId:pid,date:$('#shDate').value||todayStr(),courier:$('#shCour').value.trim()||(carrierOf({courier:'',trackingId:t})!=='other'?TRK[carrierOf({courier:'',trackingId:t})].name:''),trackingId:t,note:$('#shNote').value.trim(),deleted:false});toast('Saved ✓');A.showShips(pid);if(nav.tab==='patients')render()},
  delShip(el){if(!ask('Delete this tracking ID?'))return;const x=DB.shipments.get(el.dataset.id);if(!x)return;x.deleted=true;save('shipments',x);A.showShips(el.dataset.pid);if(nav.tab==='patients')render()},
+ trackShip(el){const x=DB.shipments.get(el.dataset.id);if(!x)return;const id=String(x.trackingId||'').trim(),c=TRK[carrierOf(x)];
+  window.open(c?c.url:trkUrl(id),'_blank','noopener,width=1100,height=800');
+  const done=()=>toast(c?'ID '+id+' copied — paste it in the '+c.name+' tracking box':'Opening tracking…');
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(id).then(done,()=>toast('Could not copy. ID: '+id))}else{const t=document.createElement('textarea');t.value=id;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();done()}}catch(e){toast('ID: '+id)}},
  copyTrk(el){const x=DB.shipments.get(el.dataset.id);if(!x)return;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(x.trackingId):Promise.reject()).then(()=>toast('Tracking ID copied ✓')).catch(()=>toast('Could not copy'))},
  copyAddr(el){const p=DB.patients.get(el.dataset.id);if(!p)return;const t=[p.name,p.address+(p.pin?' - '+p.pin:''),p.mobile?'Mobile: '+p.mobile:''].filter(Boolean).join('\n');(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Address copied ✓')).catch(()=>toast('Could not copy'))},
  shCopy(){const t=$('#shText').value;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Copied ✓')).catch(()=>{$('#shText').select();try{document.execCommand('copy');toast('Copied ✓')}catch(e){toast('Press Ctrl+C to copy')}})},

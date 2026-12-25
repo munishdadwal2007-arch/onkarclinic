@@ -100,6 +100,7 @@ details summary{cursor:pointer;font-weight:700;padding:6px 0}
 .lsin{margin-top:26px}
 .lsg{margin-top:30mm;font-size:13.5px;line-height:1.4}
 .lfoot{margin-top:26px;border-top:1.5px solid #000;padding-top:4px;text-align:center;color:#999;font-size:12.5px}
+@media print{.alab{border:2px dashed #000;font-family:Arial,sans-serif;box-sizing:border-box}.alf{border-bottom:1px solid #000}.aln{font-weight:bold}.alL{width:150mm;min-height:100mm;padding:8mm}.alL .alf{font-size:12pt;padding-bottom:4mm;margin-bottom:5mm}.alL .alh{font-size:12pt}.alL .aln{font-size:22pt;margin:2mm 0}.alL .ala{font-size:17pt;line-height:1.35}.alL .alm{font-size:16pt;margin-top:4mm}.alM{width:100mm;min-height:70mm;padding:5mm}.alM .alf{font-size:9pt;padding-bottom:2mm;margin-bottom:3mm}.alM .alh{font-size:9pt}.alM .aln{font-size:15pt;margin:1mm 0}.alM .ala{font-size:12pt;line-height:1.3}.alM .alm{font-size:11pt;margin-top:2mm}.alS{width:70mm;min-height:50mm;padding:3mm}.alS .alf{font-size:7pt;padding-bottom:1.5mm;margin-bottom:2mm}.alS .alh{font-size:7pt}.alS .aln{font-size:11pt;margin:.5mm 0}.alS .ala{font-size:9pt;line-height:1.25}.alS .alm{font-size:8.5pt;margin-top:1.5mm}}
 @media print{@page{size:A4;margin:12mm}html,body{background:#fff}#app,#modal,#lock,.toast{display:none!important}#printArea{display:block!important}.rx2{min-width:0;min-height:268mm;display:flex;flex-direction:column}.lfoot{margin-top:auto}}
 /* ---- compact layout ---- */
 header small{white-space:nowrap;font-size:11px}
@@ -190,7 +191,6 @@ header h1{font-size:17px}
       <button data-tab="reports"><span>📊</span>Reports</button>
       <button data-tab="settings"><span>⚙️</span>Settings</button>
     </nav>
-    <button class="hbtn" data-act="quickNeed">＋ To Buy</button>
     <button class="pill" id="pill" data-act="pillTap">…</button>
   </header>
   <main id="view"></main>
@@ -400,7 +400,7 @@ function renderDetail(){
   <button class="btn alt sm mobonly" data-act="back" style="margin-bottom:6px">← Back to search</button>
   <div class="card phd">
    <div class="phl1"><b class="pn">${esc(p.name)}</b><div class="ph2">${[p.age||p.sex?'<span>'+(p.age?esc(p.age)+' yrs':'')+(p.age&&p.sex?' / ':'')+esc(p.sex||'')+'</span>':'',p.place?'<span>📍 '+esc(p.place)+'</span>':'',p.mobile?'<span>📱 '+esc(p.mobile)+'</span>':'','<span class="pno">'+pno(p.no)+'</span>'].filter(Boolean).join('<i class="dot">•</i>')}</div><span class="sp"></span><div class="pha2"><button class="btn sm" data-act="newVisit" data-id="${esc(p.id)}">＋ New visit / follow-up</button><button class="btn alt sm" data-act="editPatient" data-id="${esc(p.id)}">Edit</button><button class="btn alt sm" data-act="mergePatient" data-id="${esc(p.id)}">Merge</button><button class="btn red sm" data-act="delPatient" data-id="${esc(p.id)}">Delete</button></div></div>
-   ${(due>0||p.notes||same.length||p.address||shipsOf(p.id).length)?`<div class="phl2">${due>0?`<span class="badge">Credit due ${inr(due)}</span>`:''}${p.notes?`<span class="mini" style="font-size:13px;color:#445">${esc(p.notes)}</span>`:''}${p.address?`<span class="mini" style="font-size:13px;color:#445;white-space:pre-line">📦 ${esc(p.address)}${p.pin?' - '+esc(p.pin):''}</span><button class="btn alt xs" data-act="copyAddr" data-id="${esc(p.id)}">Copy address</button>`:''}${(p.address||shipsOf(p.id).length)?`<button class="btn alt xs" data-act="showShips" data-id="${esc(p.id)}">🚚 Tracking IDs (${shipsOf(p.id).length})</button>`:''}${same.length?`<span class="mini">Same mobile: ${same.map(x=>`<a href="#" data-act="openPatient" data-id="${esc(x.id)}">${esc(x.name)}</a>`).join(', ')}</span>`:''}</div>`:''}
+   ${(due>0||p.notes||same.length||p.address||shipsOf(p.id).length)?`<div class="phl2">${due>0?`<span class="badge">Credit due ${inr(due)}</span>`:''}${p.notes?`<span class="mini" style="font-size:13px;color:#445">${esc(p.notes)}</span>`:''}${p.address?`<span class="mini" style="font-size:13px;color:#445;white-space:pre-line">📦 ${esc(p.address)}${p.pin?' - '+esc(p.pin):''}</span><button class="btn alt xs" data-act="addrLabel" data-id="${esc(p.id)}">🏷 Label</button>`:''}${(p.address||shipsOf(p.id).length)?`<button class="btn alt xs" data-act="showShips" data-id="${esc(p.id)}">🚚 Tracking IDs (${shipsOf(p.id).length})</button>`:''}${same.length?`<span class="mini">Same mobile: ${same.map(x=>`<a href="#" data-act="openPatient" data-id="${esc(x.id)}">${esc(x.name)}</a>`).join(', ')}</span>`:''}</div>`:''}
   </div>
   <div class="hhead"><div>Date</div><div>Diagnosis</div><div>Treatment</div><div>Liquid</div><div>Charges</div><div>Remarks</div><div></div></div>
   ${vs.length?vs.map((v,i)=>visitRow(v,vs[i+1],vs.length-i)).join(''):'<div class="card">No visits yet. Tap “＋ New visit”.</div>'}`;
@@ -519,7 +519,7 @@ function visitForm(pid,vid){
   openModal(`<h2>${old?'Edit visit':'New visit'} — ${esc(p.name)} <span class="mini">${[p.age?esc(p.age)+'y':'',esc(p.place),esc(p.mobile)].filter(Boolean).join(' • ')}</span></h2>
    <div class="vtop"><div><label>Date</label><input type="date" id="fDate" value="${esc(v.date)}"></div>
    <div><label>Medicine for</label><select id="fDur">${(DURS.includes(v.duration)||!v.duration?DURS:DURS.concat([v.duration])).map(d=>`<option ${d===v.duration?'selected':''}>${esc(d)}</option>`).join('')}</select><input id="fWk" type="number" inputmode="decimal" min="1" placeholder="No. of weeks" hidden style="margin-top:4px"></div>
-   <div class="vdx"><label>Diagnosis / disease${!old&&last?' <button type="button" class="btn alt xs" data-act="newProblem" style="margin-left:8px;vertical-align:middle">🆕 New problem</button>':''}</label><input id="fDiag" list="dl" value="${esc(v.diagnosis)}" autocomplete="off"><datalist id="dl">${allDiagnoses().map(d=>`<option value="${esc(d)}">`).join('')}</datalist></div></div>
+   <div class="vdx"><label>Diagnosis / disease${!old&&last?' <button type="button" class="btn alt xs" data-act="newProblem" style="margin-left:8px;vertical-align:middle">🆕 New problem</button><button type="button" class="btn alt xs" data-act="sameLast" style="margin-left:6px;vertical-align:middle">↻ Same as last visit</button>':''}</label><input id="fDiag" list="dl" value="${esc(v.diagnosis)}" autocomplete="off"><datalist id="dl">${allDiagnoses().map(d=>`<option value="${esc(d)}">`).join('')}</datalist></div></div>
    <div id="fSug"></div>
    <div class="fg"><div class="fl">
      <label>Treatment</label><textarea id="fTr" rows="7">${esc(v.treatment)}</textarea>
@@ -836,6 +836,36 @@ function rxFromSnap(d){
    <div class="lsg"><div>${esc(h.doc)}</div>${lines(h.sig).map(x=>`<div>${esc(x)}</div>`).join('')}</div>
    <div class="lfoot">NOT FOR MEDICO LEGAL PURPOSE</div></div>`;
 }
+/* ---- prescription as PDF (made inside the app, works offline) ---- */
+async function rxPdfBlob(snap){
+  const PW=794,PH=1123,SC=3.5;
+  const css=[...document.styleSheets].map(sh=>{try{return [...sh.cssRules].filter(r=>r.type===1).map(r=>r.cssText).join('\n')}catch(e){return ''}}).join('\n')+'\n.rx2{min-width:0!important;flex:1;display:flex;flex-direction:column}.lfoot{margin-top:auto}';
+  const wrap=h=>'<div xmlns="http://www.w3.org/1999/xhtml" class="pdfpg" style="width:'+PW+'px;box-sizing:border-box;padding:45px;background:#fff;display:flex;flex-direction:column;min-height:'+h+'px">'+rxFromSnap(snap)+'</div>';
+  const probe=document.createElement('div');probe.style.cssText='position:fixed;left:-10000px;top:0;width:'+PW+'px';
+  probe.innerHTML='<style>'+css+'</style>'+wrap(PH).replace(' xmlns="http://www.w3.org/1999/xhtml"','');document.body.appendChild(probe);
+  const H=probe.querySelector('.pdfpg').offsetHeight;probe.remove();
+  const pages=Math.max(1,Math.ceil(H/PH)),TH=pages*PH;
+  const xml=new XMLSerializer().serializeToString(new DOMParser().parseFromString(wrap(TH),'text/html').body.firstChild);
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+PW*SC+'" height="'+TH*SC+'" viewBox="0 0 '+PW+' '+TH+'"><foreignObject width="'+PW+'" height="'+TH+'"><style xmlns="http://www.w3.org/1999/xhtml">'+css.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</style>'+xml+'</foreignObject></svg>';
+  const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=()=>no(new Error('Could not draw the letter'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
+  const jpgs=[];
+  for(let i=0;i<pages;i++){const c=document.createElement('canvas');c.width=Math.round(PW*SC);c.height=Math.round(PH*SC);const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.imageSmoothingQuality='high';
+    cx.drawImage(img,0,i*PH*SC,PW*SC,PH*SC,0,0,PW*SC,PH*SC);
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.97));if(!b)throw new Error('Not enough memory to make the PDF');jpgs.push({w:c.width,h:c.height,d:new Uint8Array(await b.arrayBuffer())})}
+  // minimal PDF: one JPEG image per A4 page
+  const enc=new TextEncoder(),parts=[],offs=[];let pos=0;const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);pos+=b.length};
+  const obj=(n,body)=>{offs[n]=pos;put(n+' 0 obj\n');put(body);put('\nendobj\n')};
+  put('%PDF-1.4\n');
+  const kids=jpgs.map((_,i)=>(3+i*3)+' 0 R').join(' ');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,'<< /Type /Pages /Kids ['+kids+'] /Count '+pages+' >>');
+  jpgs.forEach((j,i)=>{const pg=3+i*3,ct=pg+1,im=pg+2,cs='q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+    obj(pg,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 '+im+' 0 R >> >> /Contents '+ct+' 0 R >>');
+    obj(ct,'<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream');
+    offs[im]=pos;put(im+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+j.w+' /Height '+j.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+j.d.length+' >>\nstream\n');put(j.d);put('\nendstream\nendobj\n')});
+  const n=2+pages*3,xr=pos;put('xref\n0 '+(n+1)+'\n0000000000 65535 f \n');
+  for(let i=1;i<=n;i++)put(String(offs[i]).padStart(10,'0')+' 00000 n \n');
+  put('trailer\n<< /Size '+(n+1)+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF');
+  return new Blob(parts,{type:'application/pdf'})}
 function printHtml(html){$('#printArea').innerHTML=html;closeModal();setTimeout(()=>window.print(),150)}
 function doPrint(vid,opts){
   const v=DB.visits.get(vid);const snap=makeSnap(v,opts);
@@ -917,7 +947,8 @@ const A={
   <textarea id="rxCertText" rows="9" style="margin-top:6px"></textarea>
   <div class="row2"><label class="chk" for="rxNum" style="margin-top:8px"><input type="checkbox" id="rxNum"> Number the medicines</label>
   <label class="chk" for="rxCh" style="margin-top:8px"><input type="checkbox" id="rxCh"> Include charges</label></div>
-  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1" data-act="doPrint" data-id="${esc(v.id)}">🖨 Print</button><button class="btn red" data-act="closeModal">Cancel</button></div>`);
+  <div style="margin-top:8px"><label>WhatsApp number — type it here only for this send (not saved anywhere)</label><input id="rxWa" inputmode="tel" placeholder="e.g. 98765 43210" value="${esc(p.mobile||v.mobile||'')}"></div>
+  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" style="flex:1" data-act="doPrint" data-id="${esc(v.id)}">🖨 Print</button><button class="btn" style="flex:1;background:#1f9d55" data-act="waPdf" data-id="${esc(v.id)}">📄 WhatsApp PDF</button><button class="btn red" data-act="closeModal">Cancel</button></div>`);
   const mk=()=>({title:$('#rxTitle').value.trim(),name:v.patientName,age:p.age||'',diag:v.diagnosis||'',dur:v.duration||''});
   const tplText=()=>{const t=tpls().find(x=>x.id===$('#rxTpl').value)||tpls()[0];return t.text};
   const regen=()=>{if(!window.__rxEd.cert)$('#rxCertText').value=certDefault(mk(),tplText())};
@@ -931,6 +962,18 @@ const A={
  doPrint(el){const sex=$('#rxSex').value;if(!sex){toast('Please choose Male / Female');return}
   const v=DB.visits.get(el.dataset.id);const p=DB.patients.get(v.patientId);if(p&&p.sex!==sex){p.sex=sex;save('patients',p)}
   doPrint(el.dataset.id,{sex,show:$('#rxCh').checked,title:$('#rxTitle').value.trim(),cert:$('#rxCert').checked,certText:$('#rxCertText').value,total:$('#rxTotal').value.trim(),num:$('#rxNum').checked})},
+ async waPdf(el){const sex=$('#rxSex').value;if(!sex){toast('Please choose Male / Female');return}
+  const v=DB.visits.get(el.dataset.id);const p=DB.patients.get(v.patientId);if(p&&p.sex!==sex){p.sex=sex;save('patients',p)}
+  const snap=makeSnap(v,{sex,show:$('#rxCh').checked,title:$('#rxTitle').value.trim(),cert:$('#rxCert').checked,certText:$('#rxCertText').value,total:$('#rxTotal').value.trim(),num:$('#rxNum').checked});
+  toast('Making PDF…');let blob;try{blob=await rxPdfBlob(snap)}catch(e){toast('PDF failed: '+(e&&e.message||e));return}
+  save('prescriptions',{id:uid('R'),patientId:v.patientId,visitId:v.id,printedAt:Date.now(),data:JSON.stringify(snap),deleted:false});
+  const fn=('Prescription '+pno(snap.pno)+' '+snap.name+' '+dmy(snap.date)+'.pdf').replace(/[^A-Za-z0-9 ._-]/g,'').replace(/\s+/g,' ');const file=new File([blob],fn,{type:'application/pdf'});
+  let n=digits($('#rxWa')?$('#rxWa').value:((p&&p.mobile)||v.mobile||''));if(n.length===11&&n[0]==='0')n=n.slice(1);if(n.length===10)n='91'+n;
+  const mobileUA=/Android|iPhone|iPad/i.test(navigator.userAgent);
+  if(mobileUA&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:fn,text:'Prescription — '+snap.name});closeModal();return}catch(e){if(e&&e.name==='AbortError')return}}
+  download(fn,blob,'application/pdf');
+  const lk=document.createElement('a');lk.href='https://wa.me/'+(n.length>=11?n:'')+'?text='+encodeURIComponent('Prescription for '+snap.name+' (PDF attached)');lk.target='_blank';lk.rel='noopener noreferrer';document.body.appendChild(lk);lk.click();lk.remove();
+  toast('PDF saved in Downloads. In WhatsApp press 📎 > Document and choose it.');closeModal()},
  rxList(el){rxList(el.dataset.id,el.dataset.visit)},
  rxView(el){const r=DB.prescriptions.get(el.dataset.id);const d=snapOf(r);if(!d){toast('Cannot read this prescription');return}openModal(`<h2>Prescription — ${esc(d.name)}</h2><div class="mini">Printed ${new Date(r.printedAt).toLocaleString('en-IN')}</div><div style="background:#fff;border:1px solid var(--bd);border-radius:8px;padding:12px;margin:8px 0;max-height:52vh;overflow:auto;transform-origin:top left">${rxFromSnap(d).replace('class="rxsig"','class="rxsig" style="margin-top:20px"')}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="rxReprint" data-id="${esc(r.id)}">🖨 Print again</button><button class="btn alt" data-act="rxBack" data-id="${esc(r.patientId)}">← List</button><button class="btn red" data-act="rxDel" data-id="${esc(r.id)}">Delete</button></div>`)},
  rxReprint(el){const d=snapOf(DB.prescriptions.get(el.dataset.id));printHtml(rxFromSnap(d))},
@@ -967,11 +1010,14 @@ const A={
   save('shipments',{id:uid('S'),patientId:pid,date:$('#shDate').value||todayStr(),courier:$('#shCour').value.trim()||(carrierOf({courier:'',trackingId:t})!=='other'?TRK[carrierOf({courier:'',trackingId:t})].name:''),trackingId:t,note:$('#shNote').value.trim(),deleted:false});toast('Saved ✓');A.showShips(pid);if(nav.tab==='patients')render()},
  delShip(el){if(!ask('Delete this tracking ID?'))return;const x=DB.shipments.get(el.dataset.id);if(!x)return;x.deleted=true;save('shipments',x);A.showShips(el.dataset.pid);if(nav.tab==='patients')render()},
  trackShip(el){const x=DB.shipments.get(el.dataset.id);if(!x)return;const id=String(x.trackingId||'').trim(),c=TRK[carrierOf(x)];
-  window.open(c?c.url:trkUrl(id),'_blank','noopener,width=1100,height=800');
+  const lk=document.createElement('a');lk.href=c?c.url:trkUrl(id);lk.target='_blank';lk.rel='noopener noreferrer';document.body.appendChild(lk);lk.click();lk.remove();
   const done=()=>toast(c?'ID '+id+' copied — paste it in the '+c.name+' tracking box':'Opening tracking…');
   try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(id).then(done,()=>toast('Could not copy. ID: '+id))}else{const t=document.createElement('textarea');t.value=id;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();done()}}catch(e){toast('ID: '+id)}},
  copyTrk(el){const x=DB.shipments.get(el.dataset.id);if(!x)return;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(x.trackingId):Promise.reject()).then(()=>toast('Tracking ID copied ✓')).catch(()=>toast('Could not copy'))},
- copyAddr(el){const p=DB.patients.get(el.dataset.id);if(!p)return;const t=[p.name,p.address+(p.pin?' - '+p.pin:''),p.mobile?'Mobile: '+p.mobile:''].filter(Boolean).join('\n');(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Address copied ✓')).catch(()=>toast('Could not copy'))},
+ addrLabel(el){const p=DB.patients.get(el.dataset.id);if(!p)return;const R=DEFAULT_RX;const z=el.dataset.size;
+  if(!z){const id=esc(p.id);openModal(`<h2 style="margin:0 0 8px">🏷 Label size</h2><div style="display:grid;gap:8px"><button class="btn" data-act="addrLabel" data-id="${id}" data-size="L">Large — big parcel (15 × 10 cm)</button><button class="btn" data-act="addrLabel" data-id="${id}" data-size="M">Medium — (10 × 7 cm)</button><button class="btn" data-act="addrLabel" data-id="${id}" data-size="S">Small — small packet (7 × 5 cm)</button><button class="btn alt" data-act="closeModal">Cancel</button></div>`);return}
+  const L=esc(p.address).replace(/\n/g,'<br>');
+  printHtml(`<div class="alab al${z}"><div class="alf"><b>From:</b> Onkar Clinic, ${esc(R.addr)} - 144008<br>${esc(R.phone)}</div><div class="alt"><div class="alh">TO:</div><div class="aln">${esc(p.name)}</div><div class="ala">${L}${p.pin?'<br>PIN: <b>'+esc(p.pin)+'</b>':''}</div>${p.mobile?'<div class="alm">Mobile: <b>'+esc(p.mobile)+'</b></div>':''}</div></div>`)},
  shCopy(){const t=$('#shText').value;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Copied ✓')).catch(()=>{$('#shText').select();try{document.execCommand('copy');toast('Copied ✓')}catch(e){toast('Press Ctrl+C to copy')}})},
  needDone(el){const n=DB.needs.get(el.dataset.id);n.done=true;n.doneAt=Date.now();save('needs',n);viewNeeds();badge()},
  needUndo(el){const n=DB.needs.get(el.dataset.id);n.done=false;n.doneAt=0;save('needs',n);viewNeeds();badge()},
@@ -983,6 +1029,14 @@ const A={
  pillTap(){if(!meta.url){go('settings')}else sync()},
  uploadAll(){if(!ask('Mark all data to be uploaded again?'))return;for(const t of T){const rs=[...DB[t].values()];rs.forEach(r=>r._d=1);idbPut(t,rs)}sync()},
  masterNumbers(){if(!meta.url){toast('Set up sync first');return}if(!ask('Make this device’s patient numbers the correct ones? Other devices will take these numbers the next time they sync.'))return;const ps=live('patients');if(ps.some(p=>!p.no))assignNumbers();saveMany('patients',live('patients'));sync();toast('Uploading patient numbers…')},
+ sameLast(){const l=visitsOf(vf.pid)[0];if(!l)return;
+  $('#fDiag').value=l.diagnosis||'';$('#fTr').value=l.treatment||'';
+  const w=weeksOf(l.duration),dur=$('#fDur');$('#fMed').value=l.medCharge!==''&&l.medCharge!=null?r2((+l.medCharge||0)/w):'';
+  let o=[...dur.options].find(x=>x.text===l.duration);if(!o&&l.duration){o=document.createElement('option');o.textContent=l.duration;dur.appendChild(o)}
+  if(o)dur.value=o.text;$('#fWk').hidden=dur.value!=='More';
+  $('#fLrows').innerHTML=liqRows(l.liquidMl,l.liquidNote).map(lrowH).join('');
+  $('#fLmode').value=l.liquidMode==='Prescribed only'?'Prescribed only':'Given';$('#fLch').value=l.liquidCharge===''||l.liquidCharge==null?'':+l.liquidCharge;$('#fLch').disabled=$('#fLmode').value==='Prescribed only';
+  $('#fPay').value=l.payMode==='Online'?'Online':'Cash';$('#fSug').innerHTML='';vf.autoFilled=false;vf.showL();toast('Filled from the last visit')},
  newProblem(){$('#fDiag').value='';$('#fTr').value='';$('#fMed').value='';$('#fSug').innerHTML='';vf.autoFilled=false;document.querySelectorAll('#fLrows .lrow2').forEach(r=>r.remove());$('#fLch').value='';vf.showL();$('#fDiag').focus()},
  closeSug(){vf.sugOff=norm($('#fDiag').value);$('#fSug').innerHTML=''},
  liqAdd(){$('#fLrows').insertAdjacentHTML('beforeend',lrowH({n:'',ml:'30'}));vf.showL()},
